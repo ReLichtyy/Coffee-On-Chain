@@ -1,0 +1,23 @@
+# Rust / Soroban
+target/
+*.wasm
+.soroban/
+.stellar/
+
+# Node
+node_modules/
+dist/
+build/
+.next/
+.vercel/
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
