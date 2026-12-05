@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="CoffeeOnChain">
+  <title>CoffeeOnChain</title>
+  <rect width="48" height="48" rx="11" fill="#12402f"/>
+  <g transform="translate(24 24) scale(.8) translate(-24 -24)"><defs>
+    <clipPath id="ms"><path d="M24.5 0C19 12 30 20 24 24.5C18 29 29 36 23.5 48H48V0Z"/></clipPath>
+    <clipPath id="mw"><rect x="24.2" y="19" width="10" height="9"/></clipPath>
+    <mask id="mm" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">
+      <g transform="rotate(-34 24 24)">
+        <path d="M24.6 3.6C34.8 3.8 40.8 13 40.6 24.6C40.4 36.4 33 44.6 23 44.2C13.2 43.8 7.4 35 7.6 23.8C7.8 12.4 14.6 3.4 24.6 3.6Z" fill="#fff"/>
+        <rect x="21" y="7.4" width="7.6" height="18.8" rx="3.8" transform="rotate(5 24.8 16.8)" fill="none" stroke="#000" stroke-width="2.6"/>
+        <rect x="19.6" y="21.8" width="7.6" height="18.8" rx="3.8" transform="rotate(5 23.4 31.2)" fill="none" stroke="#fff" stroke-width="5"/>
+        <rect x="19.6" y="21.8" width="7.6" height="18.8" rx="3.8" transform="rotate(5 23.4 31.2)" fill="none" stroke="#000" stroke-width="2.6"/>
+        <g clip-path="url(#mw)"><rect x="21" y="7.4" width="7.6" height="18.8" rx="3.8" transform="rotate(5 24.8 16.8)" fill="none" stroke="#fff" stroke-width="5"/><rect x="21" y="7.4" width="7.6" height="18.8" rx="3.8" transform="rotate(5 24.8 16.8)" fill="none" stroke="#000" stroke-width="2.6"/></g>
+      </g>
+    </mask>
+  </defs>
+  <g mask="url(#mm)">
+    <g transform="rotate(-34 24 24)">
+      <path d="M24.6 3.6C34.8 3.8 40.8 13 40.6 24.6C40.4 36.4 33 44.6 23 44.2C13.2 43.8 7.4 35 7.6 23.8C7.8 12.4 14.6 3.4 24.6 3.6Z" fill="#d49a68"/>
+      <path d="M24.6 3.6C34.8 3.8 40.8 13 40.6 24.6C40.4 36.4 33 44.6 23 44.2C13.2 43.8 7.4 35 7.6 23.8C7.8 12.4 14.6 3.4 24.6 3.6Z" fill="#b0754a" clip-path="url(#ms)"/>
+    </g>
+  </g></g>
+</svg>
