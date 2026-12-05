@@ -68,7 +68,8 @@ Regla completa en [0003](decisiones/0003-que-es-publico-y-que-no.md). Resumen:
 Cosas que un lado asume del otro sin que nada lo verifique. Si tocás una, revisá el otro lado en el mismo cambio.
 
 - **Forma del evento de propina.** El contrato lo emite y el frontend lo decodifica para el muro. Cambiar un campo, su tipo o el orden de los topics deja el muro vacío sin ningún error a la vista.
-- **ID del contrato y red.** El frontend necesita el ID del contrato desplegado y la red (testnet). Un redeploy cambia el ID; si el frontend sigue apuntando al viejo, las propinas van a un contrato que nadie lee.
+- **ID del contrato y red.** El frontend necesita el ID del contrato desplegado y la red (testnet). Un redeploy cambia el ID; si el frontend sigue apuntando al viejo, las propinas van a un contrato que nadie lee. Al redesplegar: actualizar `CONTRACT_ID` y `CONTRACT_START_LEDGER` en `frontend/src/config.ts`, regenerar `packages/coffee` y esta tabla.
+- **Lectura del muro.** El RPC de testnet revisa unos 10 000 ledgers por consulta y guarda unos 7 días de eventos. `loadTips` pagina con el cursor desde `CONTRACT_START_LEDGER`. Propinas más viejas que la retención no aparecen en el muro, aunque sí cuentan en los totales del contrato.
 - **Contrato del USDC.** USDC de testnet y de mainnet son activos distintos (emisores distintos). Va por configuración, nunca escrito en el código.
 - **Quién firma el XDR de ACTA y Trustless Work.** Está sin confirmar que la wallet embebida de Cavos pueda firmar XDR de terceros. Si no puede, esas acciones se firman con Freighter y la demo tiene que mostrar ese camino. Ver [plan de entrega](plan-entrega-2026-12.md).
 - **Umbral de la credencial.** "X cafecitos" se cuenta desde los eventos del contrato; quien emite la credencial de ACTA y el muro tienen que contar igual (mismo creador, mismo activo, misma red).
@@ -77,7 +78,9 @@ Cosas que un lado asume del otro sin que nada lo verifique. Si tocás una, revis
 
 | Pieza | Red | Dirección / URL |
 |---|---|---|
-| Contrato CoffeeOnChain | testnet | _pendiente_ |
+| Contrato CoffeeOnChain | testnet | `CDSFQ3FBUTEEJO7B4K7LE4AEPGK2WHSCNUKDSJCEZJHURTTN7JRNXDBG` (desplegado en el ledger ~6 086 000) |
+| USDC (SAC de Circle) | testnet | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
+| Creador de prueba | testnet | `/cafecito_demo` (`GDED…E5RU`) |
 | Frontend | | _pendiente_ |
 
 Al desplegar, actualizá esta tabla en el mismo PR.
