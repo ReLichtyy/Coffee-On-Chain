@@ -71,14 +71,4 @@ La web no dice nada sobre el repositorio (nombre, visibilidad, archivos). Lo dej
 
 ## Checklist de entrega
 
-- [ ] Contrato desplegado en testnet (ID anotado en `docs/decisiones.md`)
-- [ ] Frontend publicado con URL pública
-- [ ] Demo de punta a punta: crear creador, propinar, ver la propina en el muro
-- [ ] Video o guion de la demo
-- [ ] Pitch (slides)
-- [ ] Borrador del scope of work con la plantilla oficial
-- [ ] Track Cavos integrado (pago con wallet embebida)
-- [ ] Track ACTA integrado (credencial de supporter)
-- [ ] Track Trustless Work integrado (metas en escrow)
-- [ ] Revisar si cada track pide algo aparte para postularse a su premio
-- [ ] README con cómo correrlo y links a todo lo anterior
+Vive en [plan-entrega-2026-12.md](plan-entrega-2026-12.md), con responsable y estado por cada punto.

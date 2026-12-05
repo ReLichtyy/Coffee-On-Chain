@@ -1,0 +1,35 @@
+# Decisiones
+
+Decisiones de producto y técnicas del equipo, escritas para que sobrevivan a la conversación (o al chat de WhatsApp) donde se tomaron.
+
+Cada archivo es un registro con fecha: el contexto que teníamos, qué decidimos, qué cuesta y qué elegimos explícitamente **no** hacer. Si una decisión se revierte, no se edita la vieja: se agrega un archivo nuevo y la vieja se marca `Reemplazada por NNNN`.
+
+## Cómo agregar una
+
+1. Copiá la estructura de cualquier registro existente.
+2. Número siguiente de cuatro dígitos y un nombre corto: `0006-stack-del-frontend.md`.
+3. Campos de arriba: **Fecha**, **Estado** (`Aceptada`, `Propuesta`, `Reemplazada por NNNN`) y, si aplica, **Afecta** (qué carpetas toca).
+4. Secciones: Contexto, Decisión, Qué cuesta, Qué no hacemos. Corto: una decisión que no entra en una pantalla probablemente son dos.
+5. Agregá la fila en la tabla de abajo, en el mismo PR.
+
+Qué merece un registro: elegir una librería o un servicio, la forma de los datos del contrato, la red, qué va on-chain, qué entra o sale del alcance. Qué no: nombres de variables, estilos, cosas que se deshacen en cinco minutos.
+
+## Registro
+
+| # | Decisión | Estado |
+|---|---|---|
+| [0001](0001-testnet-primero.md) | Testnet primero; mainnet solo si el equipo lo decide | Aceptada |
+| [0002](0002-el-contrato-no-custodia-fondos.md) | El contrato no custodia fondos: la propina va directo al creador | Aceptada |
+| [0003](0003-que-es-publico-y-que-no.md) | On-chain solo monto, wallets, fecha y mensaje público | Aceptada |
+| [0004](0004-integrar-los-tres-tracks.md) | Integrar Cavos, ACTA y Trustless Work, cada uno con una función real | Aceptada |
+| [0005](0005-metas-en-escrow-propinas-directas.md) | Las metas usan escrow de Trustless Work; las propinas siguen directas | Aceptada |
+
+Todas se tomaron el 2026-12-05 salvo que el archivo diga otra cosa.
+
+## Pendientes de decidir
+
+Cuando se decidan, cada una pasa a ser un registro nuevo:
+
+- Stack del frontend (framework, hosting).
+- Dónde guardar los datos off-chain del perfil (nombre, foto, bio).
+- Quién hace cada parte.

@@ -15,7 +15,7 @@
 
 - Que compile y corra en tu máquina.
 - Sin claves, seeds ni `.env` en el commit.
-- Si tomaste una decisión técnica, anotala en `docs/decisiones.md`.
+- Si tomaste una decisión técnica, escribila como registro nuevo en `docs/decisiones/` (ver su README).
 
 ## Usando IA
 

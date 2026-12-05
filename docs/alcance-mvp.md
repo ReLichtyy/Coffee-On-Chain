@@ -43,4 +43,4 @@ Si algo se traba, se recorta desde el final de esta lista; el núcleo nunca.
 - Dónde guardar los datos off-chain del perfil (nombre, foto, bio).
 - Quién hace cada parte.
 
-Antes de integrar cada track, leer su documentación actual (links en [hackathon.md](hackathon.md)) y confirmar que funciona en Stellar testnet. Lo que se decida va en [decisiones.md](decisiones.md).
+Antes de integrar cada track, leer su documentación actual (links en [hackathon.md](hackathon.md)) y confirmar que funciona en Stellar testnet. Lo que se decida va como registro nuevo en [decisiones/](decisiones/README.md). Orden y checklist de entrega: [plan-entrega-2026-12.md](plan-entrega-2026-12.md).

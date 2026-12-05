@@ -12,14 +12,16 @@ Proyecto para el [Pura Vida Hackathon](https://hackathon.oppialabs.com/) (Oppia 
 | [frontend/](frontend/) | App web: página del creador y muro de cafecitos |
 | [widget/](widget/) | Widget incrustable de una línea (después del MVP) |
 | [scripts/](scripts/) | Deploy y utilidades de testnet |
-| [docs/](docs/) | Idea, hackathon, alcance y decisiones |
+| [docs/](docs/) | Idea, hackathon, alcance, arquitectura, decisiones y plan de entrega |
 
 ## Documentación
 
 - [La idea completa](docs/idea.md)
 - [Reglas y fechas del hackathon](docs/hackathon.md)
 - [Alcance del MVP](docs/alcance-mvp.md)
-- [Decisiones técnicas](docs/decisiones.md)
+- [Arquitectura](docs/arquitectura.md)
+- [Decisiones](docs/decisiones/README.md)
+- [Plan de entrega y checklist](docs/plan-entrega-2026-12.md)
 - [Cómo trabajamos](CONTRIBUTING.md)
 - [Guía para agentes de IA](AGENTS.md)
 

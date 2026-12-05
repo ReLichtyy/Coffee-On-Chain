@@ -9,7 +9,9 @@ CoffeeOnChain: propinas ("invitale un cafecito") a creadores, pagadas en USDC so
 - Idea completa, features, privacidad, negocio y roadmap: [docs/idea.md](docs/idea.md)
 - Reglas y fechas del hackathon: [docs/hackathon.md](docs/hackathon.md)
 - Alcance del MVP para la entrega: [docs/alcance-mvp.md](docs/alcance-mvp.md)
-- Decisiones técnicas tomadas: [docs/decisiones.md](docs/decisiones.md)
+- Cómo encajan las piezas (contrato, frontend, tracks): [docs/arquitectura.md](docs/arquitectura.md)
+- Decisiones tomadas, una por archivo: [docs/decisiones/](docs/decisiones/README.md)
+- Orden de construcción y checklist de entrega: [docs/plan-entrega-2026-12.md](docs/plan-entrega-2026-12.md)
 
 ## Contexto clave
 
@@ -25,7 +27,7 @@ contracts/   Contrato Soroban (Rust): registrar creador, propinar, eventos del m
 frontend/    App web: página del creador, muro, metas, conexión de wallet
 widget/      widget.js incrustable de una línea (fase 2, después del MVP)
 scripts/     Scripts de deploy, inicialización y utilidades de testnet
-docs/        Documentación del producto, hackathon y decisiones
+docs/        Idea, hackathon, alcance, arquitectura, decisiones y plan de entrega
 ```
 
 Cada carpeta tiene su propio `README.md` con lo que va adentro. Si creás algo nuevo, va en la carpeta que corresponde; no inventes carpetas de primer nivel sin avisar.
@@ -37,7 +39,7 @@ Cada carpeta tiene su propio `README.md` con lo que va adentro. Si creás algo n
 - Ramas: `feat/...`, `fix/...`, `docs/...`. Se integra a `main` con Pull Request. Ver [CONTRIBUTING.md](CONTRIBUTING.md).
 - No hagas commit ni push si la persona no lo pidió.
 - Los commits **no** mencionan a la IA (sin `Co-Authored-By` de IA ni "Generated with ...").
-- Si tomás una decisión técnica importante (librería, estructura de datos del contrato, red, etc.), anotala en `docs/decisiones.md`.
+- Si tomás una decisión técnica importante (librería, estructura de datos del contrato, red, etc.), escribila como registro nuevo en `docs/decisiones/` (formato en su README). Si contradice una existente, no la edites: agregá una nueva que la reemplace. Si cambia cómo encajan las piezas, actualizá `docs/arquitectura.md`.
 
 ## Reglas técnicas
 
