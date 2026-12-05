@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CoffeeOnChain: opciones de logo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Serif:ital@0;1&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper:#f7f4ee; --card:#fffdf8; --ink:#15171a; --ink-2:#4a4f55; --ink-3:#80868c; --line:rgba(21,23,26,.12);
+    --cherry:#e2482d; --leaf:#12402f; --butter:#f3cd62; --sky:#dbe8ee;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font-family:'Bricolage Grotesque',system-ui,sans-serif; }
+  .wrap { max-width:1200px; margin:0 auto; padding:56px clamp(20px,4vw,40px) 96px; }
+  h1 { font-size:clamp(34px,5vw,56px); letter-spacing:-.03em; margin:0; line-height:1; }
+  .intro { color:var(--ink-2); max-width:62ch; margin:16px 0 20px; font-size:18px; line-height:1.5; }
+  .palette { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 44px; padding:0; list-style:none; }
+  .palette li { display:flex; align-items:center; gap:8px; padding:6px 12px 6px 6px; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:14px; }
+  .palette i { width:22px; height:22px; border-radius:50%; border:1px solid var(--line); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:20px; }
+  .opt { background:var(--card); border:1px solid var(--line); border-radius:20px; overflow:hidden; }
+  .stage > div { display:flex; align-items:center; justify-content:center; min-height:124px; padding:24px; }
+  .on-paper { background:var(--paper); }
+  .on-leaf { background:var(--leaf); }
+  .lockup { display:flex; align-items:center; gap:11px; white-space:nowrap; }
+  .word { font-weight:750; font-size:21px; letter-spacing:-.025em; color:var(--ink); }
+  .word span { color:var(--cherry); }
+  .on-leaf .word { color:var(--paper); }
+  .on-leaf .word span { color:var(--butter); }
+  .word-ed { font-size:25px; font-weight:800; letter-spacing:-.035em; color:var(--ink); }
+  .word-ed em { font-family:'Instrument Serif',serif; font-weight:400; font-size:1.12em; letter-spacing:0; color:var(--cherry); }
+  .on-leaf .word-ed { color:var(--paper); }
+  .on-leaf .word-ed em { color:var(--butter); }
+  .meta { padding:18px 20px 20px; border-top:1px solid var(--line); }
+  .num { font-family:'Geist Mono',monospace; font-size:13px; color:var(--ink-3); }
+  .meta h2 { font-size:20px; margin:2px 0 0; letter-spacing:-.02em; }
+  .meta p { margin:6px 0 14px; color:var(--ink-2); font-size:15px; line-height:1.5; }
+  .sizes { display:flex; align-items:center; gap:14px; }
+  .tab { display:flex; align-items:center; gap:7px; padding:6px 10px; border-radius:8px 8px 0 0; background:#e9e6df; font-size:12px; color:var(--ink-2); }
+  .round { font-size:26px; letter-spacing:-.025em; margin:8px 0 18px; }
+  .grid + .round { margin-top:64px; }
+  .sizes small { font-family:'Geist Mono',monospace; font-size:12px; color:var(--ink-3); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Opciones de logo</h1>
+  <p class="intro">Versiones del grano con eslabón, ahora con forma de grano de verdad: un poco asimétrico y con la línea del centro en S, hecha de dos eslabones enlazados. Abajo quedan las rondas anteriores para comparar. Cada una se ve sobre papel, sobre el verde de la marca y en tamaño de pestaña (16 px).</p>
+  <ul class="palette">
+    <li><i style="background:#e2482d"></i>Cereza #e2482d</li>
+    <li><i style="background:#12402f"></i>Hoja #12402f</li>
+    <li><i style="background:#f3cd62"></i>Mantequilla #f3cd62</li>
+    <li><i style="background:#dbe8ee"></i>Cielo #dbe8ee</li>
+    <li><i style="background:#15171a"></i>Tinta #15171a</li>
+    <li><i style="background:#f7f4ee"></i>Papel #f7f4ee</li>
+  </ul>
+  <h2 class="round">Grano con eslabón: versiones</h2>
+  <div class="grid" id="grid-bean"></div>
+  <h2 class="round">Ronda 2</h2>
+  <div class="grid" id="grid-new"></div>
+  <h2 class="round">Ronda 1</h2>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+const C = { paper:'#f7f4ee', ink:'#15171a', cherry:'#e2482d', leaf:'#12402f', butter:'#f3cd62', sky:'#dbe8ee' };
+
+// Each mark: (bg, dark) => inner SVG for a 48x48 viewBox. bg is the color behind it,
+// used to cut the "over/under" gaps of interlocked shapes.
+const marks = [
+  {
+    title: 'Cerezas enlazadas',
+    text: 'El café antes de ser café: dos cerezas rojas que se cruzan como eslabones de una cadena, con una hoja. Nadie en cripto usa la fruta; se distingue sola.',
+    svg: (bg, dark) => {
+      const stem = dark ? C.paper : C.leaf
+      return `
+      <path d="M18 19C18 14 20.5 11 24 9M30 19C30 14 27.5 11 24 9" fill="none" stroke="${stem}" stroke-width="2" stroke-linecap="round"/>
+      <path d="M24 9C28 3 35 2.5 41 5C37 11 30 12.5 24 9Z" fill="${dark ? C.butter : C.leaf}"/>
+      <circle cx="18" cy="29" r="10" fill="none" stroke="${C.cherry}" stroke-width="4.6"/>
+      <circle cx="30" cy="29" r="10" fill="none" stroke="${bg}" stroke-width="9"/>
+      <circle cx="30" cy="29" r="10" fill="none" stroke="${C.cherry}" stroke-width="4.6"/>
+      <path d="M26.66 34A10 10 0 0 1 20.59 38.66" fill="none" stroke="${bg}" stroke-width="9"/>
+      <path d="M26.66 34A10 10 0 0 1 20.59 38.66" fill="none" stroke="${C.cherry}" stroke-width="4.6"/>`
+    },
+  },
+  {
+    title: 'Grano verificado',
+    text: 'Un grano de café cuya línea del centro es un check. Dice en un solo gesto "café" y "verificado", que es la promesa del producto. El más fuerte en tamaño chico.',
+    svg: (bg, dark) => `
+      <ellipse cx="24" cy="24" rx="14" ry="19" transform="rotate(-32 24 24)" fill="${C.cherry}"/>
+      <path d="M15.5 24.5L21.5 30.5L32.5 17" fill="none" stroke="${dark ? C.leaf : C.paper}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  },
+  {
+    title: 'Taza recibo',
+    text: 'Una taza cuyo cuerpo es un tiquete con el borde de abajo rasgado. Junta las dos ideas de la marca (el cafecito y el recibo público) en una sola forma.',
+    svg: (bg, dark) => {
+      const body = dark ? C.paper : C.ink
+      return `
+      <path d="M33 16h3.5a5.5 5.5 0 0 1 5.5 5.5v2a5.5 5.5 0 0 1-5.5 5.5H33" fill="none" stroke="${body}" stroke-width="4"/>
+      <path d="M9 11h24v27l-3 3-3-3-3 3-3-3-3 3-3-3-3 3-3-3Z" fill="${body}"/>
+      <path d="M14 18.5h14M14 24h9" stroke="${dark ? C.leaf : C.paper}" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="26.5" cy="31" r="3.2" fill="${C.cherry}"/>
+      <path d="M17 7c-1.6-1.4 1.6-2.6 0-4M24 7c-1.6-1.4 1.6-2.6 0-4" fill="none" stroke="${C.cherry}" stroke-width="2" stroke-linecap="round"/>`
+    },
+  },
+  {
+    title: 'Tiquete con c',
+    text: 'Un tiquete de entrada con las muescas a los lados y una "c" en serif itálica. Cálido y editorial, se siente hecho a mano y no a plantilla.',
+    svg: (bg, dark) => `
+      <path d="M8 9h32a4 4 0 0 1 4 4v7a4 4 0 0 0 0 8v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4v-7a4 4 0 0 0 0-8v-7a4 4 0 0 1 4-4Z" fill="${C.butter}"/>
+      <path d="M33 13v22" stroke="${C.ink}" stroke-width="1.6" stroke-dasharray="2.4 2.6" opacity=".45"/>
+      <text x="17.5" y="34.5" text-anchor="middle" font-family="Instrument Serif, Georgia, serif" font-style="italic" font-size="34" fill="${C.ink}">c</text>
+      <circle cx="38.6" cy="24" r="2.4" fill="${C.cherry}"/>`,
+  },
+  {
+    title: 'Moneda con arte latte',
+    text: 'Una taza vista desde arriba cuyo borde es el canto de una moneda, con un corazón de arte latte. Habla de pagar con cariño, sin ser otra taza genérica.',
+    svg: (bg, dark) => {
+      const ticks = Array.from({ length: 28 }, (_, i) => {
+        const a = (i / 28) * Math.PI * 2
+        const x1 = 22 + Math.cos(a) * 15.2, y1 = 24 + Math.sin(a) * 15.2
+        const x2 = 22 + Math.cos(a) * 18.2, y2 = 24 + Math.sin(a) * 18.2
+        return `M${x1.toFixed(2)} ${y1.toFixed(2)}L${x2.toFixed(2)} ${y2.toFixed(2)}`
+      }).join('')
+      return `
+      <path d="M39 19.5h2.5a4.5 4.5 0 0 1 0 9H39" fill="none" stroke="${C.butter}" stroke-width="3.6"/>
+      <circle cx="22" cy="24" r="19" fill="${C.butter}"/>
+      <path d="${ticks}" stroke="${C.ink}" stroke-width="1.3" opacity=".35"/>
+      <circle cx="22" cy="24" r="13" fill="${C.ink}"/>
+      <path d="M22 31.5c-5.5-3.6-8-6.3-8-9.3 0-2.4 1.8-4.2 4-4.2 1.7 0 3.1 1 4 2.5.9-1.5 2.3-2.5 4-2.5 2.2 0 4 1.8 4 4.2 0 3-2.5 5.7-8 9.3Z" fill="${C.cherry}"/>`
+    },
+  },
+  {
+    title: 'Solo letras',
+    text: 'Sin símbolo: "Coffee" en grotesca gruesa y "on chain" en serif itálica roja. Para el favicon, una "c" itálica sobre un círculo verde. Lo más sobrio y elegante.',
+    word: true,
+    svg: (bg, dark) => `
+      <circle cx="24" cy="24" r="21" fill="${dark ? C.butter : C.leaf}"/>
+      <text x="23" y="34" text-anchor="middle" font-family="Instrument Serif, Georgia, serif" font-style="italic" font-size="36" fill="${dark ? C.leaf : C.butter}">c</text>`,
+  },
+]
+
+
+const cupsLinked = (outline) => (bg, dark) => {
+  const ink = dark ? C.paper : C.ink
+  const steam = dark ? C.butter : C.cherry
+  const ring = dark ? C.butter : C.cherry
+  // cups wider at the rim, on one shared saucer; handles face each other and interlock
+  const body = (x) => `M${x} 23h16l-1.4 10.5a6.5 6.5 0 0 1-6.4 5.5h-0.8a6.5 6.5 0 0 1-6.4-5.5Z`
+  const bodyAttr = outline ? `fill="${bg}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"` : `fill="${ink}" stroke="none"`
+  const A = (attr) => `<circle cx="20.4" cy="29" r="4.3" ${attr}/>`
+  const B = (attr) => `<circle cx="27.6" cy="29" r="4.3" ${attr}/>`
+  const id = `cl${outline ? 'o' : 'f'}${dark ? 'd' : 'l'}`
+  return `
+    <path d="M10 18c-1.6-2.2 1.4-3.6 0-6C8.8 9.6 10.6 6.4 14 6.4c4 0 6.6 2.6 10 7 3.4-4.4 6-7 10-7 3.4 0 5.2 3.2 4 5.6-1.4 2.4 1.6 3.8 0 6" fill="none" stroke="${steam}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M3 43.5h42" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+    <g stroke="${ring}">
+      ${A(`fill="none" stroke-width="2.8"`)}
+      <path d="${body(2)}" ${bodyAttr}/>
+      ${B(`fill="none" stroke="${bg}" stroke-width="5.4"`)}
+      ${B(`fill="none" stroke-width="2.8"`)}
+      <path d="${body(30)}" ${bodyAttr}/>
+      <clipPath id="${id}"><rect x="19" y="29" width="10" height="8"/></clipPath>
+      <g clip-path="url(#${id})">${A(`fill="none" stroke="${bg}" stroke-width="5.4"`)}${A(`fill="none" stroke-width="2.8"`)}</g>
+    </g>`
+}
+
+const newMarks = [
+  {
+    title: 'Dos tazas enlazadas',
+    text: 'Dos tazas frente a frente con las asas enlazadas como eslabones, y el humo de las dos se junta arriba formando un corazón. Quien invita y quien recibe, unidos por la cadena.',
+    svg: cupsLinked(false),
+  },
+  {
+    title: 'Dos tazas enlazadas, en línea',
+    text: 'La misma idea dibujada solo con trazo. Más liviana y elegante; en tamaño muy chico pierde un poco de fuerza frente a la versión rellena.',
+    svg: cupsLinked(true),
+  },
+  {
+    title: 'Humo que es cadena',
+    text: 'Una sola taza y el humo que sale forma dos eslabones enlazados. Lectura inmediata: café, y arriba, la cadena.',
+    svg: (bg, dark) => {
+      const ink = dark ? C.paper : C.ink
+      const col = dark ? C.butter : C.cherry
+      const A = (attr) => `<rect x="14.5" y="3" width="9" height="15" rx="4.5" transform="rotate(-28 19 10.5)" ${attr}/>`
+      const B = (attr) => `<rect x="21.5" y="5" width="9" height="15" rx="4.5" transform="rotate(-28 26 12.5)" ${attr}/>`
+      const id = 'sc' + (dark ? 'd' : 'l')
+      return `
+      <path d="M36 27h2a5 5 0 0 1 0 10h-2" fill="none" stroke="${ink}" stroke-width="3.4"/>
+      <path d="M10 24h27v8a10 10 0 0 1-10 10h-7a10 10 0 0 1-10-10Z" fill="${ink}"/>
+      <g stroke="${col}">
+        ${A(`fill="none" stroke-width="3"`)}
+        ${B(`fill="none" stroke="${bg}" stroke-width="5.6"`)}
+        ${B(`fill="none" stroke-width="3"`)}
+        <clipPath id="${id}"><rect x="10" y="12" width="30" height="10"/></clipPath>
+        <g clip-path="url(#${id})">${A(`fill="none" stroke="${bg}" stroke-width="5.6"`)}${A(`fill="none" stroke-width="3"`)}</g>
+      </g>`
+    },
+  },
+  {
+    title: 'Taza de bloques',
+    text: 'El cuerpo de la taza son tres bloques apilados, como los de una cadena de bloques; el de arriba, el más nuevo, es el café recién servido.',
+    svg: (bg, dark) => {
+      const ink = dark ? C.paper : C.ink
+      const top = dark ? C.butter : C.cherry
+      return `
+      <path d="M33.5 24h3a5.5 5.5 0 0 1 0 11h-3" fill="none" stroke="${ink}" stroke-width="3.4"/>
+      <rect x="7" y="19" width="28" height="7" rx="2.5" fill="${top}"/>
+      <rect x="8.5" y="28" width="25" height="7" rx="2.5" fill="${ink}"/>
+      <rect x="11" y="37" width="20" height="7" rx="2.5" fill="${ink}"/>
+      <path d="M15 14c-2-2 2-3.5 0-6M21 14c-2-2 2-3.5 0-6M27 14c-2-2 2-3.5 0-6" fill="none" stroke="${top}" stroke-width="2.2" stroke-linecap="round"/>`
+    },
+  },
+  {
+    title: 'Brindis con chispa',
+    text: 'Dos tazas que brindan y, donde se tocan, una chispa de cuatro puntas (un guiño a la estrella de Stellar). Festivo y cálido, dice "gracias".',
+    svg: (bg, dark) => {
+      const ink = dark ? C.paper : C.ink
+      const spark = dark ? C.butter : C.cherry
+      const cup = `<path d="M0 0h15v10a6.5 6.5 0 0 1-6.5 6.5h-2A6.5 6.5 0 0 1 0 10Z" fill="${ink}"/>`
+      return `
+      <g transform="translate(5.5 19.5) rotate(16 7.5 8)">
+        <path d="M0.5 4.5h-2.6a3.8 3.8 0 0 0 0 7.6h2.6" fill="none" stroke="${ink}" stroke-width="2.8"/>${cup}</g>
+      <g transform="translate(27.5 19.5) rotate(-16 7.5 8)">
+        <path d="M14.5 4.5h2.6a3.8 3.8 0 0 1 0 7.6h-2.6" fill="none" stroke="${ink}" stroke-width="2.8"/>${cup}</g>
+      <path d="M24 2.5l1.7 5.3 5.3 1.7-5.3 1.7L24 16.5l-1.7-5.3L17 9.5l5.3-1.7Z" fill="${spark}"/>`
+    },
+  },
+  {
+    title: 'Grano con eslabón',
+    text: 'Un grano de café cuya línea del centro es un eslabón de cadena. Compacto y con mucha personalidad en tamaño chico.',
+    svg: (bg, dark) => {
+      const col = dark ? C.butter : C.cherry
+      const cut = dark ? C.leaf : C.paper
+      return `
+      <g transform="rotate(-32 24 24)">
+        <ellipse cx="24" cy="24" rx="14" ry="19.5" fill="${col}"/>
+        <rect x="20" y="9.5" width="8" height="15" rx="4" fill="none" stroke="${cut}" stroke-width="3"/>
+        <rect x="20" y="23.5" width="8" height="15" rx="4" fill="none" stroke="${cut}" stroke-width="3"/>
+      </g>`
+    },
+  },
+]
+
+// Coffee bean, drawn upright and then tilted: slightly asymmetric like a real one.
+const BEAN = 'M24.6 3.6C34.8 3.8 40.8 13 40.6 24.6C40.4 36.4 33 44.6 23 44.2C13.2 43.8 7.4 35 7.6 23.8C7.8 12.4 14.6 3.4 24.6 3.6Z'
+let beanN = 0
+// The crease: two chain links set along an S, interlocked (upper link passes
+// over the lower one on the right side, under it on the left).
+function creaseLinks(cut, gapColor, sw = 2.4) {
+  const id = 'bl' + (beanN++)
+  const L1 = (a) => `<rect x="21" y="7.4" width="7.6" height="18.8" rx="3.8" transform="rotate(5 24.8 16.8)" ${a}/>`
+  const L2 = (a) => `<rect x="19.6" y="21.8" width="7.6" height="18.8" rx="3.8" transform="rotate(5 23.4 31.2)" ${a}/>`
+  return `
+    ${L1(`fill="none" stroke="${cut}" stroke-width="${sw}"`)}
+    ${L2(`fill="none" stroke="${gapColor}" stroke-width="${sw + 2.4}"`)}
+    ${L2(`fill="none" stroke="${cut}" stroke-width="${sw}"`)}
+    <clipPath id="${id}"><rect x="24.2" y="19" width="10" height="9"/></clipPath>
+    <g clip-path="url(#${id})">
+      ${L1(`fill="none" stroke="${gapColor}" stroke-width="${sw + 2.4}"`)}
+      ${L1(`fill="none" stroke="${cut}" stroke-width="${sw}"`)}
+    </g>`
+}
+const tilt = (inner) => `<g transform="rotate(-34 24 24)">${inner}</g>`
+
+const beanMarks = [
+  {
+    title: 'Grano en S',
+    text: 'El grano en rojo cereza; la línea del centro, en S como en un grano real, son dos eslabones enlazados. La versión base.',
+    svg: (bg, dark) => {
+      const col = dark ? C.butter : C.cherry
+      return tilt(`<path d="${BEAN}" fill="${col}"/>${creaseLinks(bg, col)}`)
+    },
+  },
+  {
+    title: 'Grano tostado',
+    text: 'El mismo grano en color de café tostado. Se lee como café al instante; el resto de la marca sigue con la paleta nueva para que no canse.',
+    svg: (bg, dark) => {
+      const col = dark ? '#c98b5a' : '#5b3420'
+      return tilt(`<path d="${BEAN}" fill="${col}"/>${creaseLinks(bg, col)}`)
+    },
+  },
+  {
+    title: 'Dos tonos (elegido)',
+    text: 'Una mitad del grano más oscura, como la luz sobre un grano de verdad, en tonos de café tostado. Es el que quedó en la web y en el favicon.',
+    svg: (bg, dark) => {
+      const a = dark ? '#d49a68' : '#8a5636'
+      const b = dark ? '#b0754a' : '#5a3520'
+      const id = 'tt' + (beanN++)
+      return tilt(`<path d="${BEAN}" fill="${a}"/>
+        <clipPath id="${id}"><path d="M24.5 0C19 12 30 20 24 24.5C18 29 29 36 23.5 48H48V0Z"/></clipPath>
+        <path d="${BEAN}" fill="${b}" clip-path="url(#${id})"/>${creaseLinks(bg, a)}`)
+    },
+  },
+  {
+    title: 'Mitades unidas',
+    text: 'El grano partido en dos por su línea en S, y un solo eslabón amarillo que une las dos mitades. Más simple y se ve bien hasta muy chico.',
+    svg: (bg, dark) => {
+      const col = dark ? C.paper : C.cherry
+      const link = dark ? C.butter : C.ink
+      return tilt(`<path d="${BEAN}" fill="${col}"/>
+        <path d="M24.6 3C19 12.5 30.5 19.5 24.2 24.5C18 29.4 29.5 36.5 23.2 45" fill="none" stroke="${bg}" stroke-width="3.4" stroke-linecap="round"/>
+        <rect x="17.7" y="20.9" width="13" height="7.2" rx="3.6" transform="rotate(34 24.2 24.5)" fill="none" stroke="${bg}" stroke-width="5.6"/>
+        <rect x="17.7" y="20.9" width="13" height="7.2" rx="3.6" transform="rotate(34 24.2 24.5)" fill="none" stroke="${C.butter}" stroke-width="2.6"/>`)
+    },
+  },
+  {
+    title: 'Línea en S con eslabón',
+    text: 'La línea en S de un grano de verdad, de punta a punta, y en el centro un eslabón chico que la atraviesa. Es la que más parece un grano de café.',
+    svg: (bg, dark) => {
+      const col = dark ? C.butter : C.cherry
+      return tilt(`<path d="${BEAN}" fill="${col}"/>
+        <path d="M24.6 6.5C20 13 29.6 19 24.2 24.4C18.8 29.8 28 36 23.3 41.6" fill="none" stroke="${bg}" stroke-width="2.6" stroke-linecap="round"/>
+        <rect x="20.6" y="18.6" width="7.2" height="11.8" rx="3.6" transform="rotate(-38 24.2 24.5)" fill="${col}" stroke="${col}" stroke-width="5"/>
+        <rect x="20.6" y="18.6" width="7.2" height="11.8" rx="3.6" transform="rotate(-38 24.2 24.5)" fill="none" stroke="${bg}" stroke-width="2.4"/>`)
+    },
+  },
+  {
+    title: 'Solo trazo',
+    text: 'El grano dibujado con una sola línea y los eslabones del mismo grosor. Liviano y elegante; ideal para sellos, stickers o el recibo.',
+    svg: (bg, dark) => {
+      const col = dark ? C.butter : C.ink
+      return tilt(`<path d="${BEAN}" fill="none" stroke="${col}" stroke-width="2.8"/>
+        ${creaseLinks(dark ? C.paper : C.cherry, bg, 2.6)}`)
+    },
+  },
+  {
+    title: 'Ícono de app',
+    text: 'El grano amarillo sobre un cuadro verde redondeado: así se vería como ícono de la app o favicon, que es donde más se usa el logo.',
+    svg: (bg, dark) => {
+      const sq = dark ? C.butter : C.leaf
+      const col = dark ? C.leaf : C.butter
+      return `<rect x="1" y="1" width="46" height="46" rx="12" fill="${sq}"/>
+        <g transform="translate(24 24) scale(.78) translate(-24 -24)">${tilt(`<path d="${BEAN}" fill="${col}"/>${creaseLinks(sq, col, 3)}`)}</g>`
+    },
+  },
+]
+
+const svg = (m, bg, dark, size) => `<svg width="${size}" height="${size}" viewBox="0 0 48 48" aria-hidden="true">${m.svg(bg, dark)}</svg>`
+
+const lockup = (m, bg, dark) => m.word
+  ? `<div class="lockup"><span class="word-ed">Coffee <em>on chain</em></span></div>`
+  : `<div class="lockup">${svg(m, bg, dark, 40)}<span class="word">Coffee<span>OnChain</span></span></div>`
+
+const card = (m, n) => `
+  <article class="opt">
+    <div class="stage">
+      <div class="on-paper">${lockup(m, C.paper, false)}</div>
+      <div class="on-leaf">${lockup(m, C.leaf, true)}</div>
+    </div>
+    <div class="meta">
+      <span class="num">${n}</span>
+      <h2>${m.title}</h2>
+      <p>${m.text}</p>
+      <div class="sizes">
+        ${svg(m, C.paper, false, 48)}
+        ${svg(m, C.paper, false, 32)}
+        <span class="tab">${svg(m, '#e9e6df', false, 16)}CoffeeOnChain</span>
+        <small>48 / 32 / 16 px</small>
+      </div>
+    </div>
+  </article>`
+document.getElementById('grid-bean').innerHTML = beanMarks.map((m, i) => card(m, i + 1)).join('')
+document.getElementById('grid-new').innerHTML = newMarks.map((m, i) => card(m, 'B' + (i + 1))).join('')
+document.getElementById('grid').innerHTML = marks.map((m, i) => card(m, 'R' + (i + 1))).join('')
+</script>
+</body>
+</html>

@@ -26,6 +26,7 @@ CoffeeOnChain: propinas ("invitale un cafecito") a creadores, pagadas en USDC so
 contracts/   Contrato Soroban (Rust): registrar creador, propinar, eventos del muro
 frontend/    App web: página del creador, muro, metas, conexión de wallet
 widget/      widget.js incrustable de una línea (fase 2, después del MVP)
+packages/    Código generado: bindings TS del contrato (stellar contract bindings typescript)
 scripts/     Scripts de deploy, inicialización y utilidades de testnet
 docs/        Idea, hackathon, alcance, arquitectura, decisiones y plan de entrega
 ```
@@ -49,6 +50,12 @@ Cada carpeta tiene su propio `README.md` con lo que va adentro. Si creás algo n
 - **Privacidad:** on-chain solo monto, wallets, fecha y mensaje público. Nombre, email, mensajes privados y contenido exclusivo van off-chain. Ver sección 6 de `docs/idea.md`.
 - **Secretos:** nunca subas claves privadas, seeds ni `.env`. Usá `.env.example` con valores vacíos.
 - Stellar y Soroban cambian seguido: verificá APIs y versiones contra la documentación oficial (https://developers.stellar.org) antes de usar algo de memoria.
+
+## Idioma del código
+
+- Código, rutas, funciones, variables y comentarios: en **inglés**.
+- Textos de la interfaz: nunca escritos a mano en los componentes; van en `frontend/src/i18n` (`en.ts` y `es.ts`).
+- Documentación del equipo (`docs/`, README): en español.
 
 ## Estilo de textos (UI, docs, README, pitch)
 

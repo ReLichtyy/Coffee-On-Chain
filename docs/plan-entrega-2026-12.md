@@ -18,7 +18,7 @@ Si el tiempo no alcanza, se recorta desde el paso 3 hacia arriba. El núcleo y l
 | Riesgo | Por qué importa | Cómo se cierra |
 |---|---|---|
 | La wallet de Cavos no firma XDR de terceros | ACTA y Trustless Work devuelven XDR sin firmar | Probarlo con un XDR de testnet antes de integrar ACTA. Si no firma, esas acciones van con Freighter y la demo lo muestra |
-| Stack del frontend sin decidir | Bloquea todo el trabajo de `frontend/` | Decidir hoy, registro nuevo en [decisiones/](decisiones/README.md) |
+| ~~Stack del frontend sin decidir~~ | Cerrado | [0006](decisiones/0006-stack-del-frontend.md) |
 | Almacenamiento off-chain sin decidir | El perfil (nombre, foto, bio) no tiene dónde vivir | Decidir junto con el stack |
 | Quién aprueba el hito de una meta | Sin eso el escrow no se libera | Decidir al integrar Trustless Work |
 | Reparto de trabajo sin definir | Cinco días, varias personas en el mismo repo | Asignar cada fila de la tabla de abajo |
@@ -29,7 +29,7 @@ Nada se entrega hasta que todo esto esté tildado o recortado a propósito.
 
 | Gate | Responsable | Estado |
 |---|---|---|
-| Contrato desplegado en testnet, ID anotado en [arquitectura.md](arquitectura.md#dónde-está-desplegado) | sin asignar | sin empezar |
+| Contrato desplegado en testnet, ID anotado en [arquitectura.md](arquitectura.md#dónde-está-desplegado) | Frederic | hecho |
 | Frontend publicado con URL pública | sin asignar | sin empezar |
 | Demo de punta a punta: crear creador, propinar, ver la propina en el muro | sin asignar | sin empezar |
 | Track Cavos integrado (pago con wallet embebida) | sin asignar | sin empezar |

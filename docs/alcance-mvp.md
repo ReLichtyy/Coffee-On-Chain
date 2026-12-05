@@ -39,7 +39,6 @@ Si algo se traba, se recorta desde el final de esta lista; el núcleo nunca.
 
 ## Pendiente de decidir en equipo
 
-- Stack del frontend (framework, hosting).
 - Dónde guardar los datos off-chain del perfil (nombre, foto, bio).
 - Quién hace cada parte.
 
