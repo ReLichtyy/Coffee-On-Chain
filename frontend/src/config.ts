@@ -4,10 +4,20 @@ const envContractId = import.meta.env.VITE_CONTRACT_ID as string | undefined
 export const CONTRACT_ID = envContractId && envContractId.length > 0 ? envContractId : fallbackContractId
 
 /**
- * Ledger the wall starts reading events from: the contract's deploy ledger.
- * If the contract is redeployed, update it together with CONTRACT_ID.
+ * Read API (backend/): creators, wall and stats come from its index of the
+ * contract events. In dev the default matches the backend's default PORT; a
+ * production build must set VITE_API_URL, or every read would silently go to
+ * the visitor's own localhost.
  */
-export const CONTRACT_START_LEDGER = 6_086_000
+function apiUrl(): string {
+  const env = (import.meta.env.VITE_API_URL as string | undefined)?.trim()
+  if (env) return env.replace(/\/+$/, '')
+  if (import.meta.env.PROD) {
+    throw new Error('VITE_API_URL is not set: production builds need the backend URL (see frontend/README.md)')
+  }
+  return 'http://localhost:8080'
+}
+export const API_URL = apiUrl()
 
 export const RPC_URL = 'https://soroban-testnet.stellar.org'
 export const HORIZON_URL = 'https://horizon-testnet.stellar.org'

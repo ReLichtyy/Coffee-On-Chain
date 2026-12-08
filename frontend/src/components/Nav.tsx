@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { linkProps } from '../lib/router'
-import { useWallet } from '../lib/useWallet'
+import { useWallet } from '../wallet/useWallet'
 import { shortAddress } from '../lib/format'
 import { accountUrl } from '../config'
 import { Dropdown } from './Dropdown'

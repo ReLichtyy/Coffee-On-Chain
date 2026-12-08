@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { errorKey, loadCreator, registerCreator, resolveHandle } from '../lib/contract'
+import { errorKey } from '../lib/contract'
 import type { Phase } from '../lib/contract'
 import { toUnits } from '../lib/format'
 import { navigate } from '../lib/router'
+import { claimHandle } from '../services/creators'
 import { useI18n } from '../i18n'
 import { AccountSetup, useAccount } from '../components/AccountSetup'
 
@@ -24,12 +25,11 @@ export function Create() {
     if (!address || !valid) return
     setError(null)
     try {
-      setPhase('preparing')
-      if (await loadCreator(address)) return setError(t.create.alreadyHas)
-      if (await resolveHandle(handle)) return setError(t.create.taken)
-      await registerCreator(address, handle, toUnits(price), setPhase)
+      const claim = await claimHandle(address, handle, toUnits(price), setPhase)
+      if (!claim.ok) return setError(t.create[claim.reason])
       navigate(`/${handle}`)
     } catch (err) {
+      console.error(`[create] claiming @${handle} failed`, err)
       setError(t.errors[errorKey(err)])
     } finally {
       setPhase(null)

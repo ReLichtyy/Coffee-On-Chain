@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { connectWallet, disconnectWallet, initWallet, storedAddress } from './wallet'
+import { wallet } from './index'
 
 interface WalletState {
   address: string | null
@@ -16,17 +16,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [connecting, setConnecting] = useState(false)
 
   useEffect(() => {
-    initWallet()
-    storedAddress().then(setAddress)
+    wallet.restore().then(setAddress)
   }, [])
 
   const connect = useCallback(async () => {
     setConnecting(true)
     try {
-      const a = await connectWallet()
+      const a = await wallet.connect()
       setAddress(a)
       return a
     } catch {
+      // Closing the wallet picker rejects: stay disconnected.
       return null
     } finally {
       setConnecting(false)
@@ -34,7 +34,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const disconnect = useCallback(async () => {
-    await disconnectWallet()
+    await wallet.disconnect()
     setAddress(null)
   }, [])
 

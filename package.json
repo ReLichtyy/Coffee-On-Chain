@@ -1,0 +1,16 @@
+{
+  "name": "coffeeonchain",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "packages/*"
+  ],
+  "scripts": {
+    "postinstall": "npm run build:coffee",
+    "build:coffee": "npm run build -w packages/coffee",
+    "dev": "npm run dev -w frontend",
+    "build": "npm run build:coffee && npm run build -w frontend",
+    "typecheck": "npm run typecheck -w frontend",
+    "lint": "npm run lint -w frontend"
+  }
+}

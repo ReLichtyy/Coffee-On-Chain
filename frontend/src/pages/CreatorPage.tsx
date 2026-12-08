@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { accountUrl, MESSAGE_MAX, txUrl } from '../config'
-import { errorKey, loadCreator, loadTips, resolveHandle, sendTip } from '../lib/contract'
-import type { Creator, ErrorKey, Phase, Support, Tip } from '../lib/contract'
+import type { Tip } from '../api/tips'
+import { errorKey } from '../lib/contract'
+import type { Creator, ErrorKey, Phase, Support } from '../lib/contract'
 import { shortAddress, usdc } from '../lib/format'
 import { linkProps } from '../lib/router'
-import { useWallet } from '../lib/useWallet'
+import { loadCreatorPage } from '../services/creators'
+import { tipCreator } from '../services/tips'
+import { useWallet } from '../wallet/useWallet'
 import { useI18n } from '../i18n'
 import { AccountSetup, useAccount } from '../components/AccountSetup'
 import { AmountPicker } from '../components/AmountPicker'
@@ -19,20 +22,30 @@ export function CreatorPage({ handle }: { handle: string }) {
 
   const fetchAll = useCallback(async (): Promise<[Load, Tip[] | null]> => {
     try {
-      const owner = await resolveHandle(handle)
-      const creator = owner ? await loadCreator(owner) : undefined
-      if (!owner || !creator) return [{ state: 'missing' }, null]
-      return [{ state: 'ok', owner, creator }, await loadTips(owner)]
-    } catch {
+      const data = await loadCreatorPage(handle)
+      if (!data) return [{ state: 'missing' }, null]
+      return [{ state: 'ok', owner: data.creator.owner, creator: data.creator }, data.tips]
+    } catch (err) {
+      console.error(`[creator] loading @${handle} failed`, err)
       return [{ state: 'error' }, null]
     }
   }, [handle])
 
-  const reload = useCallback(async () => {
-    const [l, tp] = await fetchAll()
-    setLoad(l)
-    setTips(tp)
-  }, [fetchAll])
+  // After a tip the page is already showing data: a failed refresh keeps it
+  // (and the tip receipt in TipPanel) instead of swapping in the error page.
+  const refreshAfterTip = useCallback(async () => {
+    try {
+      const data = await loadCreatorPage(handle)
+      if (!data) {
+        console.error(`[creator] @${handle} not found when refreshing after a tip; keeping the current page`)
+        return
+      }
+      setLoad({ state: 'ok', owner: data.creator.owner, creator: data.creator })
+      setTips(data.tips)
+    } catch (err) {
+      console.error(`[creator] refreshing @${handle} after a tip failed; keeping the current page`, err)
+    }
+  }, [handle])
 
   useEffect(() => {
     let live = true
@@ -99,7 +112,7 @@ export function CreatorPage({ handle }: { handle: string }) {
         </header>
 
         <div className="creator-grid">
-          <TipPanel owner={owner} creator={creator} onSent={reload} />
+          <TipPanel owner={owner} creator={creator} onSent={refreshAfterTip} />
           <div className="wall">
             <h2 className="wall-title">{t.creator.wall}</h2>
             {tips === null && <p className="muted">{t.creator.wallLoading}</p>}
@@ -144,12 +157,21 @@ function TipPanel({ owner, creator, onSent }: { owner: string; creator: Creator;
     setError(null)
     setDone(null)
     try {
-      const { result, hash } = await sendTip(address, owner, amount, message.trim(), setPhase)
-      setDone({ hash, support: result })
+      const { support, hash } = await tipCreator(address, creator, amount, message.trim(), setPhase)
+      setDone({ hash, support })
       setMessage('')
-      await Promise.all([onSent(), refresh()])
     } catch (e) {
+      console.error(`[creator] tipping @${creator.handle} failed`, e)
       setError(errorKey(e))
+      setPhase(null)
+      return
+    }
+    // The tip is already on-chain: a failed refresh must not show as a failed tip.
+    try {
+      await Promise.all([
+        onSent(),
+        refresh().catch((err: unknown) => console.error('[creator] refreshing the wallet after a tip failed', err)),
+      ])
     } finally {
       setPhase(null)
     }

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { USDC_FAUCET } from '../config'
-import { addUsdcTrustline, errorKey, fundWithFriendbot, loadAccount } from '../lib/contract'
-import type { Account, ErrorKey, Phase } from '../lib/contract'
-import { useWallet } from '../lib/useWallet'
+import { errorKey } from '../lib/contract'
+import type { ErrorKey, Phase } from '../lib/contract'
+import { addUsdcTrustline, fundWithFriendbot, loadAccount } from '../services/account'
+import type { Account } from '../services/account'
+import { useWallet } from '../wallet/useWallet'
 import { useI18n } from '../i18n'
 
 /** Loads the connected wallet's account (exists, USDC trustline, balances). */

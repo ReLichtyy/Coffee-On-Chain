@@ -6,18 +6,34 @@ App web de CoffeeOnChain: Vite + React + TypeScript ([0006](../docs/decisiones/0
 |---|---|
 | `/` | Landing con demo interactiva (simulada, lo dice en pantalla) |
 | `/create` | Conectar wallet, activar cuenta, agregar USDC y registrar el usuario (`?handle=` lo precarga) |
-| `/:handle` | Página del creador: estadísticas del contrato, propina real en USDC y muro leído de los eventos |
+| `/:handle` | Página del creador: estadísticas, propina real en USDC y muro, leídos del backend |
 
 Creador de prueba en testnet con propinas reales: `/cafecito_demo`.
 
 ## Correrlo
 
+El repo usa npm workspaces (`frontend` y `packages/*`). Todo se instala desde la raíz:
+
 ```bash
-cd packages/coffee && npm install && npm run build   # una vez: bindings del contrato
-cd ../../frontend && npm install && npm run dev
+npm install     # en la raíz; también compila los bindings del contrato (packages/coffee)
+npm run dev     # levanta el frontend
 ```
 
+Otros scripts de la raíz: `npm run build`, `npm run typecheck`, `npm run lint` y `npm run build:coffee` (recompilar los bindings después de regenerarlos).
+
+Las lecturas (creadores, muro, estadísticas) vienen del backend (`backend/`), que tiene que estar corriendo. Su URL va en `VITE_API_URL`: en desarrollo, si está vacía, se usa `http://localhost:8080`; en un build de producción (por ejemplo, en Vercel) es obligatoria y la app no arranca sin ella. Las firmas (registrar, propinar, trustline de USDC, Friendbot) siguen en el navegador.
+
 El ID del contrato está en `src/config.ts` (o `VITE_CONTRACT_ID` en `.env`).
+
+## Estructura de `src`
+
+| Carpeta | Qué va |
+|---|---|
+| `api/` | Cliente HTTP tipado del backend (solo lecturas) |
+| `services/` | Flujos que usan las páginas: cargar un creador y su muro, reclamar un usuario, propinar, preparar la cuenta |
+| `lib/contract.ts` | Escrituras al contrato (bindings `coffee`) y `errorKey` |
+| `wallet/` | Interfaz `Wallet` única y su adaptador actual (Stellar Wallets Kit); Cavos será otro adaptador |
+| `pages/`, `components/` | UI; para leer o escribir, las páginas y componentes llaman a `services/` |
 
 ## Para probar una propina
 
