@@ -16,12 +16,13 @@ if (!CAVOS_APP_ID && import.meta.env.DEV) {
 export interface CavosLogin {
   /** False until the Cavos SDK has loaded: the sign-in buttons wait for it. */
   ready: boolean
+  /** A sign-in is in flight: the return from Google, or an email code being verified. */
   loading: boolean
   /**
-   * Why the Google sign-in this page load came back from failed (SDK text,
-   * untranslated). Null otherwise: a failed silent reconnect at startup is not
-   * a sign-in the person asked for, and email sign-in reports its own errors
-   * through the promises it returns.
+   * Why the last sign-in the person started failed (SDK text, untranslated):
+   * an email code step, Google before leaving the page, or the Google sign-in
+   * this page load came back from. Null otherwise: a failed silent reconnect
+   * at startup is not a sign-in the person asked for.
    */
   error: string | null
   needsDeviceApproval: boolean
@@ -88,6 +89,20 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   // code) and the person has not started another sign-in since. The SDK finishes
   // that sign-in on its own, so its outcome only reaches us as the SDK's error.
   const [googleReturn, setGoogleReturn] = useState(() => returnPathAtLoad?.waitForSdk ?? false)
+  // Why the last sign-in started from the connect form failed. Lives here, not
+  // in the form, for the same reason as codeSentTo: the nav dropdown unmounts
+  // the form when it closes, and the wallet connect after a verified code can
+  // take up to 45 s, so a failure would land in a form that is gone.
+  const [signInError, setSignInError] = useState<string | null>(null)
+  // The SDK's loading flag stays false while an email code is verified, so a
+  // connect form reopened meanwhile would look idle without this.
+  const [verifying, setVerifying] = useState(false)
+
+  // A new sign-in, or a browser wallet instead, makes earlier failures moot.
+  const clearSignIn = useCallback(() => {
+    setGoogleReturn(false)
+    setSignInError(null)
+  }, [])
 
   useEffect(() => {
     extensionSession.restore().then(setExtAddress)
@@ -113,6 +128,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const a = await extensionSession.connect()
       if (controls?.wallet) controls.logout()
       setCodeSentTo(null)
+      clearSignIn()
       setExtAddress(a)
       return a
     } catch (err) {
@@ -122,16 +138,17 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     } finally {
       setConnecting(false)
     }
-  }, [controls])
+  }, [controls, clearSignIn])
 
   const disconnect = useCallback(async () => {
     setCodeSentTo(null)
+    clearSignIn()
     if (controls?.wallet) controls.logout()
     if (extAddress) {
       await extensionSession.disconnect()
       setExtAddress(null)
     }
-  }, [controls, extAddress])
+  }, [controls, extAddress, clearSignIn])
 
   // Signing in with Cavos replaces a connected browser wallet.
   const dropExtension = useCallback(async () => {
@@ -143,7 +160,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const cavos = useMemo<CavosLogin | null>(() => {
     if (!CAVOS_APP_ID || cavosFailed) return null
     const notLoaded = () => Promise.reject(new Error('cavos: the SDK has not loaded yet'))
-    const cancelEmailCode = () => setCodeSentTo(null)
+    const cancelEmailCode = () => {
+      setCodeSentTo(null)
+      setSignInError(null)
+    }
     if (!controls)
       return {
         ready: false,
@@ -156,46 +176,64 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         verifyEmailCode: notLoaded,
         cancelEmailCode,
       }
+    // Runs a sign-in step the person started and keeps why it failed. The
+    // promise still rejects, so the caller can log it and stop its spinner.
+    async function attempt(step: () => Promise<void>) {
+      clearSignIn()
+      try {
+        await step()
+      } catch (err) {
+        setSignInError(err instanceof Error ? err.message : String(err))
+        throw err
+      }
+    }
     return {
       ready: true,
-      loading: controls.loading,
+      loading: controls.loading || verifying,
       // The SDK also sets its error when the silent reconnect at startup fails
       // (e.g. a stored identity with no login token in this tab, which is just
-      // "not signed in"); the SDK logs that one itself. Only the Google return
-      // is a sign-in the person started that has no promise of ours to fail.
-      error: googleReturn ? controls.error : null,
+      // "not signed in"); the SDK logs that one itself. Email steps reject
+      // their promise (verifyOtp awaits the wallet connect and rethrows its
+      // failure), so their error is ours; only the Google return has no promise
+      // of ours and reaches us as the SDK's error.
+      error: signInError ?? (googleReturn ? controls.error : null),
       needsDeviceApproval: controls.needsDeviceApproval,
       codeSentTo,
-      async loginWithGoogle() {
-        setGoogleReturn(false)
-        await dropExtension()
-        const here = window.location.pathname + window.location.search + window.location.hash
-        sessionStorage.setItem(RETURN_KEY, here)
-        // The SDK builds redirect_uri from the current URL (origin + pathname).
-        window.history.replaceState(window.history.state, '', AUTH_CALLBACK_PATH)
-        try {
-          await controls.loginWithGoogle()
-        } catch (err) {
-          // Never left the page: put the URL back as it was.
-          sessionStorage.removeItem(RETURN_KEY)
-          window.history.replaceState(window.history.state, '', here)
-          throw err
-        }
-      },
-      async sendEmailCode(email) {
-        setGoogleReturn(false)
-        await controls.sendEmailCode(email)
-        setCodeSentTo(email)
-      },
-      async verifyEmailCode(email, code) {
-        setGoogleReturn(false)
-        await dropExtension()
-        await controls.verifyEmailCode(email, code)
-        setCodeSentTo(null)
-      },
+      loginWithGoogle: () =>
+        attempt(async () => {
+          await dropExtension()
+          const here = window.location.pathname + window.location.search + window.location.hash
+          sessionStorage.setItem(RETURN_KEY, here)
+          // The SDK builds redirect_uri from the current URL (origin + pathname).
+          window.history.replaceState(window.history.state, '', AUTH_CALLBACK_PATH)
+          try {
+            await controls.loginWithGoogle()
+          } catch (err) {
+            // Never left the page: put the URL back as it was.
+            sessionStorage.removeItem(RETURN_KEY)
+            window.history.replaceState(window.history.state, '', here)
+            throw err
+          }
+        }),
+      sendEmailCode: (email) =>
+        attempt(async () => {
+          await controls.sendEmailCode(email)
+          setCodeSentTo(email)
+        }),
+      verifyEmailCode: (email, code) =>
+        attempt(async () => {
+          setVerifying(true)
+          try {
+            await dropExtension()
+            await controls.verifyEmailCode(email, code)
+            setCodeSentTo(null)
+          } finally {
+            setVerifying(false)
+          }
+        }),
       cancelEmailCode,
     }
-  }, [controls, cavosFailed, codeSentTo, dropExtension, googleReturn])
+  }, [controls, cavosFailed, codeSentTo, dropExtension, googleReturn, signInError, verifying, clearSignIn])
 
   const wallet = useMemo(() => cavosWalletNow ?? (extAddress ? extensionWallet(extAddress) : null), [cavosWalletNow, extAddress])
 

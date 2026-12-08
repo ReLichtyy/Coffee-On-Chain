@@ -15,8 +15,7 @@ const EMAIL_CODE_LENGTH = 9
 const normalizeCode = (raw: string) => raw.toLowerCase().replace(/[\s-]/g, '').slice(0, EMAIL_CODE_LENGTH)
 
 /** Maps a Cavos sign-in error (English text from the SDK) to a translatable key. */
-function connectErrorKey(err: unknown): ConnectError {
-  const text = err instanceof Error ? err.message : String(err)
+function connectErrorKey(text: string): ConnectError {
   if (/wrong or has expired/i.test(text)) return 'codeRejected'
   if (/not supported yet/i.test(text)) return 'emailUnsupported'
   if (/wait a minute|too many attempts/i.test(text)) return 'cooldown'
@@ -34,7 +33,6 @@ export function ConnectOptions({ extensionOnly = false }: { extensionOnly?: bool
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState<'google' | 'send' | 'verify' | null>(null)
-  const [error, setError] = useState<ConnectError | null>(null)
 
   if (extensionOnly || !cavos)
     return (
@@ -43,14 +41,14 @@ export function ConnectOptions({ extensionOnly = false }: { extensionOnly?: bool
       </button>
     )
 
+  // The WalletProvider keeps why a step failed (cavos.error), so it survives
+  // this form unmounting when the nav dropdown closes mid sign-in.
   async function run(step: 'google' | 'send' | 'verify', fn: () => Promise<void>) {
-    setError(null)
     setBusy(step)
     try {
       await fn()
     } catch (err) {
       console.error(`[connect] Cavos ${step} failed`, err)
-      setError(connectErrorKey(err))
     } finally {
       setBusy(null)
     }
@@ -58,8 +56,7 @@ export function ConnectOptions({ extensionOnly = false }: { extensionOnly?: bool
 
   const sentTo = cavos.codeSentTo
   const disabled = !cavos.ready || cavos.loading || busy !== null
-  const sdkError = !error && cavos.error ? 'generic' : null
-  const shownError = error ?? sdkError
+  const shownError = cavos.error ? connectErrorKey(cavos.error) : null
 
   return (
     <div className="connect">
@@ -134,7 +131,6 @@ export function ConnectOptions({ extensionOnly = false }: { extensionOnly?: bool
             onClick={() => {
               cavos.cancelEmailCode()
               setCode('')
-              setError(null)
             }}
           >
             {t.connect.otherEmail}
