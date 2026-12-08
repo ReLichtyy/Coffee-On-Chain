@@ -10,7 +10,8 @@ import type { xdr } from '@stellar/stellar-sdk'
  *   via Stellar Wallets Kit. The person signs and their account pays the fees.
  * - `cavos.ts`: Cavos embedded wallet (docs/decisiones/0004), signed in with
  *   email or Google. The Cavos relayer pays fees and reserves, so it exposes
- *   `sponsored` and the services use that path instead of signing XDR.
+ *   `sponsored` and the services use that path instead of signing XDR. It
+ *   cannot sign messages, so it has no `signMessage`.
  *
  * Signing in and out is each adapter's own business (see `useWallet.tsx`).
  */
@@ -24,6 +25,28 @@ export interface Wallet {
    * wallet builds and submits the transaction itself and the person needs no XLM.
    */
   readonly sponsored?: SponsoredActions
+  /**
+   * Present when the wallet can sign an arbitrary text (SEP-53, `signMessage`
+   * in Freighter). Resolves to the base64 ed25519 signature. Used to prove who
+   * owns a page for off-chain edits (docs/decisiones/0010). Rejects with a
+   * `SignMessageError`.
+   */
+  readonly signMessage?: (message: string) => Promise<string>
+}
+
+/**
+ * Why `signMessage` failed: the picked wallet does not implement it (Albedo),
+ * the person cancelled, the wallet signed with another account, or anything
+ * else. `cause` keeps the wallet's own error.
+ */
+export class SignMessageError extends Error {
+  readonly reason: 'unsupported' | 'rejected' | 'wrongAccount' | 'failed'
+
+  constructor(reason: SignMessageError['reason'], message: string, options?: { cause?: unknown }) {
+    super(message, options)
+    this.name = 'SignMessageError'
+    this.reason = reason
+  }
 }
 
 export type WalletKind = 'cavos' | 'extension'

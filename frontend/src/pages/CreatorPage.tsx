@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { accountUrl, MESSAGE_MAX, txUrl } from '../config'
 import type { Tip } from '../api/tips'
+import type { CreatorWithProfile, Profile } from '../api/creators'
 import { errorKey } from '../lib/contract'
 import type { Creator, ErrorKey, Phase, Support } from '../lib/contract'
 import { shortAddress, usdc } from '../lib/format'
@@ -12,11 +13,17 @@ import { useI18n } from '../i18n'
 import { AccountSetup, useAccount } from '../components/AccountSetup'
 import { AmountPicker } from '../components/AmountPicker'
 import { Cup, Ticket } from '../components/Ticket'
+import { ProfileEditor } from '../components/ProfileEditor'
 
-type Load = { state: 'loading' } | { state: 'missing' } | { state: 'error' } | { state: 'ok'; owner: string; creator: Creator }
+type Load =
+  | { state: 'loading' }
+  | { state: 'missing' }
+  | { state: 'error' }
+  | { state: 'ok'; owner: string; creator: Creator; profile: Profile }
 
 export function CreatorPage({ handle }: { handle: string }) {
   const { t } = useI18n()
+  const { wallet } = useWallet()
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [tips, setTips] = useState<Tip[] | null>(null)
 
@@ -24,7 +31,7 @@ export function CreatorPage({ handle }: { handle: string }) {
     try {
       const data = await loadCreatorPage(handle)
       if (!data) return [{ state: 'missing' }, null]
-      return [{ state: 'ok', owner: data.creator.owner, creator: data.creator }, data.tips]
+      return [{ state: 'ok', owner: data.creator.owner, creator: data.creator, profile: data.profile }, data.tips]
     } catch (err) {
       console.error(`[creator] loading @${handle} failed`, err)
       return [{ state: 'error' }, null]
@@ -40,12 +47,17 @@ export function CreatorPage({ handle }: { handle: string }) {
         console.error(`[creator] @${handle} not found when refreshing after a tip; keeping the current page`)
         return
       }
-      setLoad({ state: 'ok', owner: data.creator.owner, creator: data.creator })
+      setLoad({ state: 'ok', owner: data.creator.owner, creator: data.creator, profile: data.profile })
       setTips(data.tips)
     } catch (err) {
       console.error(`[creator] refreshing @${handle} after a tip failed; keeping the current page`, err)
     }
   }, [handle])
+
+  // The PUT answers with the saved creator: no second read needed.
+  const onProfileSaved = useCallback((saved: CreatorWithProfile) => {
+    setLoad({ state: 'ok', owner: saved.creator.owner, creator: saved.creator, profile: saved.profile })
+  }, [])
 
   useEffect(() => {
     let live = true
@@ -81,16 +93,28 @@ export function CreatorPage({ handle }: { handle: string }) {
       </section>
     )
 
-  const { owner, creator } = load
+  const { owner, creator, profile } = load
+  const name = profile.displayName ?? `@${creator.handle}`
   return (
     <section className="section page-top">
       <div className="wrap creator">
         <header className="creator-head">
-          <span className="avatar avatar-lg" aria-hidden="true">
-            {creator.handle[0]?.toUpperCase()}
-          </span>
-          <div>
-            <h1 className="creator-name">@{creator.handle}</h1>
+          <CreatorAvatar handle={creator.handle} name={name} url={profile.avatarUrl} />
+          <div className="creator-id">
+            {/* The @handle is what identifies the page (the name is free text), so it
+                stays in the heading, right under the name. <bdi> keeps a
+                right-to-left name from reordering it. */}
+            <h1 className="creator-name">
+              {profile.displayName ? (
+                <>
+                  <bdi>{profile.displayName}</bdi>
+                  <span className="creator-handle">@{creator.handle}</span>
+                </>
+              ) : (
+                `@${creator.handle}`
+              )}
+            </h1>
+            {profile.bio && <p className="creator-bio">{profile.bio}</p>}
             <a className="muted mono" href={accountUrl(owner)} target="_blank" rel="noreferrer">
               {t.creator.explorer(shortAddress(owner))}
             </a>
@@ -110,6 +134,10 @@ export function CreatorPage({ handle }: { handle: string }) {
             </div>
           </dl>
         </header>
+
+        {wallet && wallet.address === owner && (
+          <ProfileEditor wallet={wallet} handle={creator.handle} profile={profile} onSaved={onProfileSaved} />
+        )}
 
         <div className="creator-grid">
           <TipPanel owner={owner} creator={creator} onSent={refreshAfterTip} />
@@ -134,6 +162,32 @@ export function CreatorPage({ handle }: { handle: string }) {
         </div>
       </div>
     </section>
+  )
+}
+
+/** The creator's photo, or their initial when there is none or it fails to load. */
+function CreatorAvatar({ handle, name, url }: { handle: string; name: string; url: string | null }) {
+  const { t } = useI18n()
+  // Remembers which URL failed, so a new URL (after an edit) is tried again.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+
+  if (url && url !== failedUrl)
+    return (
+      <img
+        className="avatar avatar-lg avatar-img"
+        src={url}
+        alt={t.creator.avatarAlt(name)}
+        referrerPolicy="no-referrer"
+        onError={() => {
+          console.warn(`[creator] the photo of @${handle} failed to load; showing the initial instead`, url)
+          setFailedUrl(url)
+        }}
+      />
+    )
+  return (
+    <span className="avatar avatar-lg" aria-hidden="true">
+      {handle[0]?.toUpperCase()}
+    </span>
   )
 }
 

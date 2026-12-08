@@ -1,6 +1,7 @@
 import { fetchCreator, fetchCreatorByOwner, fetchHandleOwner } from '../api/creators'
 import { fetchTips, MAX_TIP_PAGE } from '../api/tips'
 import type { Tip } from '../api/tips'
+import type { Profile } from '../api/creators'
 import { registerCreator } from '../lib/contract'
 import type { Creator, PhaseListener } from '../lib/contract'
 import type { Wallet } from '../wallet'
@@ -11,14 +12,15 @@ const WALL_MAX_PAGES = 20
 
 export interface CreatorPageData {
   creator: Creator
+  profile: Profile
   tips: Tip[]
 }
 
 /** Everything the creator page shows. `undefined` if the handle is not registered. */
 export async function loadCreatorPage(handle: string): Promise<CreatorPageData | undefined> {
-  const creator = await fetchCreator(handle)
-  if (!creator) return undefined
-  return { creator, tips: await loadWall(handle) }
+  const found = await fetchCreator(handle)
+  if (!found) return undefined
+  return { ...found, tips: await loadWall(handle) }
 }
 
 /** The creator's wall, newest first, following the backend's cursor. */

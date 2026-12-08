@@ -1316,6 +1316,32 @@ fieldset:disabled .cup-opt {
   font-weight: 800;
   overflow-wrap: anywhere;
 }
+.creator-id {
+  min-width: 0;
+}
+.creator-handle {
+  display: block;
+  margin-top: 4px;
+  font-size: clamp(20px, 2.4vw, 28px);
+  font-weight: 700;
+  color: var(--ink);
+}
+.creator-bio {
+  margin: 10px 0 6px;
+  max-width: 60ch;
+  color: var(--ink-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.avatar-img {
+  object-fit: cover;
+}
+.profile-editor {
+  margin-top: 20px;
+}
+.profile-form {
+  max-width: 560px;
+}
 .creator-head a.muted {
   text-decoration-color: transparent;
   transition: text-decoration-color 0.15s, color 0.15s;

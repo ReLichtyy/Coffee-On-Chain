@@ -1,13 +1,26 @@
 import { API_URL } from '../config'
 
 /** Error codes the backend returns in `{ "error": "<code>", "message": "<text>" }`. */
-export type ApiErrorCode = 'creator_not_found' | 'invalid_address' | 'invalid_cursor' | 'invalid_query' | 'internal'
+export type ApiErrorCode =
+  | 'creator_not_found'
+  | 'invalid_address'
+  | 'invalid_cursor'
+  | 'invalid_query'
+  | 'invalid_profile'
+  | 'invalid_signature'
+  | 'stale_signature'
+  | 'payload_too_large'
+  | 'internal'
 
 const KNOWN_CODES: readonly string[] = [
   'creator_not_found',
   'invalid_address',
   'invalid_cursor',
   'invalid_query',
+  'invalid_profile',
+  'invalid_signature',
+  'stale_signature',
+  'payload_too_large',
   'internal',
 ] satisfies ApiErrorCode[]
 
@@ -38,8 +51,22 @@ export async function getJson(path: string, query?: Record<string, string | numb
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined) url.searchParams.set(key, String(value))
   }
+  return parseResponse(url, await fetch(url, { headers: { Accept: 'application/json' } }))
+}
 
-  const res = await fetch(url, { headers: { Accept: 'application/json' } })
+/** PUT `body` as JSON to `path` and return the parsed JSON body. */
+export async function putJson(path: string, body: unknown): Promise<unknown> {
+  const url = new URL(`${API_URL}${path}`)
+  const res = await fetch(url, {
+    method: 'PUT',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return parseResponse(url, res)
+}
+
+/** The JSON body of a success, or the backend's error as an `ApiError`. */
+async function parseResponse(url: URL, res: Response): Promise<unknown> {
   const text = await res.text()
   let body: unknown
   try {
