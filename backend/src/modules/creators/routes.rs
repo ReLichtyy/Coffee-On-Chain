@@ -8,7 +8,7 @@ use axum::routing::{get, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 
-use super::card::{self, CardOptions};
+use super::card::{self, Accent, CardOptions, Lang};
 use super::model::{CreatorView, HandleOwner, Stats};
 use super::profile::{ProfileUpdate, PROFILE_BODY_MAX};
 use super::rewards::{RewardsSummary, RewardsUpdate, REWARDS_BODY_MAX};
@@ -21,6 +21,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/creators/{handle}", get(get_creator))
         .route("/api/creators/{handle}/card.svg", get(get_creator_card))
+        .route("/api/creators/{handle}/button.svg", get(get_creator_button))
         .route("/api/creators/{handle}/tips", get(get_tips))
         .route(
             "/api/creators/{handle}/profile",
@@ -80,6 +81,36 @@ async fn get_creator_card(
         }
     };
     let svg = card::render(&creator, goal.as_ref(), &tips, options);
+    Ok(svg_response(svg))
+}
+
+#[derive(Debug, Deserialize)]
+struct ButtonQuery {
+    coffees: Option<u32>,
+    accent: Option<String>,
+    lang: Option<String>,
+}
+
+/// `GET /api/creators/{handle}/button.svg?coffees=3&accent=leaf&lang=es`:
+/// quick-amount pill button SVG for Markdown / GitHub READMEs.
+async fn get_creator_button(
+    State(state): State<AppState>,
+    Path(handle): Path<String>,
+    query: Result<Query<ButtonQuery>, QueryRejection>,
+) -> Result<Response, ApiError> {
+    let (coffees, accent, lang) = match query {
+        Ok(Query(q)) => (
+            q.coffees.unwrap_or(1),
+            Accent::parse(q.accent.as_deref()),
+            Lang::parse(q.lang.as_deref()),
+        ),
+        Err(_) => (1, Accent::default(), Lang::default()),
+    };
+    let creator = state.creators.by_handle(&handle).await?;
+    Ok(svg_response(card::render_button(&creator, coffees, accent, lang)))
+}
+
+fn svg_response(svg: String) -> Response {
     let mut response = (StatusCode::OK, svg).into_response();
     let headers = response.headers_mut();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/svg+xml; charset=utf-8"));
@@ -89,7 +120,7 @@ async fn get_creator_card(
         header::CONTENT_SECURITY_POLICY,
         HeaderValue::from_static("default-src 'none'; style-src 'unsafe-inline'"),
     );
-    Ok(response)
+    response
 }
 
 /// `PUT /api/creators/{handle}/profile`: saves the off-chain profile, signed

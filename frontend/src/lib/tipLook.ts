@@ -47,6 +47,17 @@ export function widgetSnippet(host: string, handle: string): string {
   return `<script src="${host}/w.js" data-user="${handle}"></script>`
 }
 
+/** Coffee counts offered as quick-amount README buttons. */
+export const README_BUTTON_AMOUNTS = [1, 3, 5] as const
+
+/** Preselected coffee count from `?coffees=N` (clamped 1..5, default 1). */
+export function parseInitialCoffees(search: string): number {
+  const raw = new URLSearchParams(search).get('coffees')?.trim()
+  if (!raw || !/^\d+$/.test(raw)) return 1
+  const n = Number(raw)
+  return Math.min(5, Math.max(1, n))
+}
+
 /** Live SVG creator card URL built from the chosen visual look. */
 export function cardSvgUrl(
   apiBase: string,
@@ -61,7 +72,22 @@ export function cardSvgUrl(
   return `${base}/api/creators/${encodeURIComponent(handle)}/card.svg?${params.toString()}`
 }
 
-/** Clickable Markdown embed for a GitHub README or blog post. */
+/** Live quick-amount button SVG URL for a creator (`?coffees=1|3|5`). */
+export function buttonSvgUrl(
+  apiBase: string,
+  handle: string,
+  coffees: number,
+  accent: TipAccent,
+  lang: 'es' | 'en' = 'es',
+): string {
+  const base = apiBase.replace(/\/+$/, '')
+  const count = Math.min(5, Math.max(1, Math.round(coffees)))
+  const params = new URLSearchParams({ coffees: String(count), accent })
+  if (lang !== 'es') params.set('lang', lang)
+  return `${base}/api/creators/${encodeURIComponent(handle)}/button.svg?${params.toString()}`
+}
+
+/** Clickable Markdown embed (card + quick-amount buttons) for a GitHub README. */
 export function readmeEmbedSnippet(
   origin: string,
   apiBase: string,
@@ -71,5 +97,11 @@ export function readmeEmbedSnippet(
 ): string {
   const page = `${origin.replace(/\/+$/, '')}/${encodeURIComponent(handle)}`
   const svg = cardSvgUrl(apiBase, handle, look, lang)
-  return `[![CoffeeOnChain · @${handle}](${svg})](${page})`
+  const card = `[![CoffeeOnChain · @${handle}](${svg})](${page})`
+  const buttons = README_BUTTON_AMOUNTS.map((n) => {
+    const label = lang === 'en' ? `${n} ${n === 1 ? 'coffee' : 'coffees'}` : `${n} ${n === 1 ? 'cafecito' : 'cafecitos'}`
+    const btnSvg = buttonSvgUrl(apiBase, handle, n, look.accent, lang)
+    return `[![${label}](${btnSvg})](${page}?coffees=${n})`
+  }).join(' ')
+  return `${card}\n\n${buttons}`
 }

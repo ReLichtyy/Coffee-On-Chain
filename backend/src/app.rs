@@ -821,9 +821,32 @@ mod tests {
         assert!(svg.contains("#efede8"), "mist banner");
 
         let missing = app
+            .clone()
             .oneshot(Request::get("/api/creators/nobody/card.svg").body(Body::empty()).expect("request"))
             .await
             .expect("response");
         assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+
+        let button = app
+            .clone()
+            .oneshot(
+                Request::get("/api/creators/ana/button.svg?coffees=3&accent=roast&lang=es")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+        assert_eq!(button.status(), StatusCode::OK);
+        assert_eq!(button.headers()[header::CONTENT_TYPE], "image/svg+xml; charset=utf-8");
+        assert_eq!(button.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        let b_bytes = to_bytes(button.into_body(), 64 * 1024).await.expect("body");
+        let b_svg = String::from_utf8(b_bytes.to_vec()).expect("utf8");
+        assert!(b_svg.contains("3 cafecitos · 3 USDC"), "{b_svg}");
+
+        let missing_btn = app
+            .oneshot(Request::get("/api/creators/nobody/button.svg?coffees=3").body(Body::empty()).expect("request"))
+            .await
+            .expect("response");
+        assert_eq!(missing_btn.status(), StatusCode::NOT_FOUND);
     }
 }

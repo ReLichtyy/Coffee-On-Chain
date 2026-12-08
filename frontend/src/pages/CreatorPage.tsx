@@ -7,7 +7,7 @@ import { errorKey } from '../lib/contract'
 import type { Creator, ErrorKey, Phase, Support } from '../lib/contract'
 import { ago, dateTime, shortAddress, usdc } from '../lib/format'
 import { linkProps } from '../lib/router'
-import { DEFAULT_LOOK, readmeEmbedSnippet } from '../lib/tipLook'
+import { DEFAULT_LOOK, parseInitialCoffees, readmeEmbedSnippet } from '../lib/tipLook'
 import type { TipLook } from '../lib/tipLook'
 import { loadCreatorPage } from '../services/creators'
 import { tipCreator } from '../services/tips'
@@ -358,7 +358,12 @@ function TipPanel({
   const { wallet, cavos } = useWallet()
   const address = wallet?.address ?? null
   const { account, refresh } = useAccount()
-  const [coffees, setCoffees] = useState(1)
+  const [coffees, setCoffees] = useState(() => parseInitialCoffees(window.location.search))
+  useEffect(() => {
+    const onPop = () => setCoffees(parseInitialCoffees(window.location.search))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
   const [message, setMessage] = useState('')
   const [method, setMethod] = useState<PayMethod>('social')
   const [phase, setPhase] = useState<Phase | null>(null)

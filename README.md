@@ -25,11 +25,15 @@ Cualquier creador puede personalizar color, banner y muro desde su página en Co
 
 [![CoffeeOnChain · @cafecito_demo](https://coffeeonchain-api.fly.dev/api/creators/cafecito_demo/card.svg?accent=leaf&banner=farm&wall=1)](https://coffee-on-chain.vercel.app/cafecito_demo)
 
+[![1 cafecito](https://coffeeonchain-api.fly.dev/api/creators/cafecito_demo/button.svg?coffees=1&accent=leaf)](https://coffee-on-chain.vercel.app/cafecito_demo?coffees=1) [![3 cafecitos](https://coffeeonchain-api.fly.dev/api/creators/cafecito_demo/button.svg?coffees=3&accent=leaf)](https://coffee-on-chain.vercel.app/cafecito_demo?coffees=3) [![5 cafecitos](https://coffeeonchain-api.fly.dev/api/creators/cafecito_demo/button.svg?coffees=5&accent=leaf)](https://coffee-on-chain.vercel.app/cafecito_demo?coffees=5)
+
 ```markdown
 [![CoffeeOnChain · @cafecito_demo](https://coffeeonchain-api.fly.dev/api/creators/cafecito_demo/card.svg?accent=leaf&banner=farm&wall=1)](https://coffee-on-chain.vercel.app/cafecito_demo)
+
+[![1 cafecito](https://coffeeonchain-api.fly.dev/api/creators/cafecito_demo/button.svg?coffees=1&accent=leaf)](https://coffee-on-chain.vercel.app/cafecito_demo?coffees=1) [![3 cafecitos](https://coffeeonchain-api.fly.dev/api/creators/cafecito_demo/button.svg?coffees=3&accent=leaf)](https://coffee-on-chain.vercel.app/cafecito_demo?coffees=3) [![5 cafecitos](https://coffeeonchain-api.fly.dev/api/creators/cafecito_demo/button.svg?coffees=5&accent=leaf)](https://coffee-on-chain.vercel.app/cafecito_demo?coffees=5)
 ```
 
-Parámetros opcionales del SVG: `accent` (`leaf`, `ink`, `roast`, `caramel`), `banner` (`farm`, `afternoon`, `mist`), `wall` (`0` o `1`) y `lang` (`es` o `en`).
+Parámetros opcionales del SVG: `accent` (`leaf`, `ink`, `roast`, `caramel`), `banner` (`farm`, `afternoon`, `mist`), `wall` (`0` o `1`), `coffees` (`1` a `5` en `/button.svg` y en `?coffees=` de la página) y `lang` (`es` o `en`).
 
 ## El problema
 

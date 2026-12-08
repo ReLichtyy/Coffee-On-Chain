@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { API_URL } from '../config'
 import { useI18n } from '../i18n'
-import { cardSvgUrl, DEFAULT_LOOK, readmeEmbedSnippet, TIP_ACCENTS, TIP_BANNERS } from '../lib/tipLook'
+import { buttonSvgUrl, cardSvgUrl, DEFAULT_LOOK, README_BUTTON_AMOUNTS, readmeEmbedSnippet, TIP_ACCENTS, TIP_BANNERS } from '../lib/tipLook'
 import type { TipLook } from '../lib/tipLook'
 import { Switch } from './TipToolbar'
 
@@ -101,6 +101,17 @@ export function ReadmeEmbed({
       {open && (
         <div className="embed-preview">
           <img className="embed-img" src={svgUrl} alt={m.previewAlt(handle)} loading="lazy" />
+          <div className="embed-btns">
+            {README_BUTTON_AMOUNTS.map((n) => (
+              <img
+                key={n}
+                className="embed-btn-img"
+                src={buttonSvgUrl(API_URL, handle, n, look.accent, lang)}
+                alt={t.demo.coffees(n)}
+                loading="lazy"
+              />
+            ))}
+          </div>
         </div>
       )}
       <div className="embed-code">

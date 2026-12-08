@@ -451,6 +451,53 @@ pub fn render(creator: &CreatorView, goal: Option<&GoalView>, tips: &[TipView], 
     out
 }
 
+/// Highest coffee count supported by quick-amount buttons (matches `MAX_COFFEES` in `TipBox.tsx`).
+pub const MAX_BUTTON_COFFEES: u32 = 5;
+
+/// Renders a compact, tactile quick-amount pill button SVG for a creator
+/// (`GET /api/creators/{handle}/button.svg?coffees=3&accent=leaf&lang=es`),
+/// showing the exact USDC total for `coffees` at the creator's live price.
+pub fn render_button(creator: &CreatorView, coffees: u32, accent: Accent, lang: Lang) -> String {
+    let count = coffees.clamp(1, MAX_BUTTON_COFFEES);
+    let unit_price = parse_i128(&creator.price).max(0);
+    let total_units = unit_price.saturating_mul(i128::from(count));
+    let total_str = format_usdc(&total_units.to_string());
+    let colors = accent.colors();
+
+    let coffee_label = match (lang, count) {
+        (Lang::Es, 1) => "1 cafecito".to_string(),
+        (Lang::Es, n) => format!("{n} cafecitos"),
+        (Lang::En, 1) => "1 coffee".to_string(),
+        (Lang::En, n) => format!("{n} coffees"),
+    };
+    let text = format!("{coffee_label} · {total_str} USDC");
+    // Size the pill cleanly to the label length (7px/char + icon + horizontal padding).
+    let width: u32 = ((text.chars().count() as u32) * 7 + 52).max(146);
+    let height: u32 = 38;
+    let aria = format!("CoffeeOnChain: {text} (@{})", creator.handle);
+
+    format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{aria}">
+<style>
+  text {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }}
+</style>
+<rect x="0.5" y="0.5" width="{inner_w}" height="{inner_h}" rx="12" fill="{bg}" stroke="{bg}"/>
+<g transform="translate(14, 10)" fill="none" stroke="{ink}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2 5h11v6a4.5 4.5 0 0 1-4.5 4.5h-2A4.5 4.5 0 0 1 2 11V5Z"/>
+  <path d="M13 6.5h1.5a2.5 2.5 0 0 1 0 5H13"/>
+  <path d="M5 1.5v1.5M8.5 1.5v1.5"/>
+</g>
+<text x="38" y="23.5" font-size="12.5" font-weight="600" fill="{ink}">{label}</text>
+</svg>"##,
+        inner_w = width - 1,
+        inner_h = height - 1,
+        aria = xml_escape(&aria),
+        bg = colors.bg,
+        ink = colors.ink,
+        label = xml_escape(&text),
+    )
+}
+
 /// Formats 7-decimal USDC stroops for display (`50000000` -> `"5"`,
 /// `25000000` -> `"2.50"`, `1250000` -> `"0.125"`).
 pub fn format_usdc(raw: &str) -> String {
@@ -639,5 +686,23 @@ mod tests {
     fn unknown_query_values_fall_back_to_defaults_safely() {
         let opts = CardOptions::from_params(Some("neon"), Some("volcano"), Some("nope"), Some("fr"));
         assert_eq!(opts, CardOptions::default());
+    }
+
+    #[test]
+    fn renders_quick_amount_buttons_with_clamped_count_and_live_total() {
+        let creator = sample_creator(); // price = 5 USDC
+        let b1 = render_button(&creator, 1, Accent::Leaf, Lang::Es);
+        assert!(b1.starts_with("<svg ") && b1.ends_with("</svg>"));
+        assert!(b1.contains("1 cafecito · 5 USDC"));
+        assert!(b1.contains("#1f7a55"));
+
+        let b3 = render_button(&creator, 3, Accent::Caramel, Lang::En);
+        assert!(b3.contains("3 coffees · 15 USDC"));
+        assert!(b3.contains("#d49a68"));
+        assert!(b3.contains("#15171a"), "dark text on caramel");
+
+        // Clamped to 1..=5.
+        assert!(render_button(&creator, 0, Accent::Ink, Lang::Es).contains("1 cafecito · 5 USDC"));
+        assert!(render_button(&creator, 99, Accent::Ink, Lang::Es).contains("5 cafecitos · 25 USDC"));
     }
 }
