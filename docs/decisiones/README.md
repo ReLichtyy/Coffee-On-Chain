@@ -23,7 +23,8 @@ Qué merece un registro: elegir una librería o un servicio, la forma de los dat
 | [0003](0003-que-es-publico-y-que-no.md) | On-chain solo monto, wallets, fecha y mensaje público | Aceptada |
 | [0004](0004-integrar-los-tres-tracks.md) | Integrar Cavos, ACTA y Trustless Work, cada uno con una función real | Aceptada |
 | [0005](0005-metas-en-escrow-propinas-directas.md) | Las metas usan escrow de Trustless Work; las propinas siguen directas | Aceptada |
-| [0006](0006-stack-del-frontend.md) | Contrato en Rust/Soroban, bindings TS generados, frontend Vite + React en Vercel | Aceptada |
+| [0006](0006-stack-del-frontend.md) | Contrato en Rust/Soroban, bindings TS generados, frontend Vite + React en Vercel | Aceptada (el punto "sin backend propio", reemplazado por 0007) |
+| [0007](0007-backend-monolito-rust.md) | Backend monolito en Rust (axum + SQLite) que indexa el contrato y guarda lo off-chain; las firmas de usuarios siguen en el navegador | Aceptada |
 
 Todas se tomaron el 2026-12-05 salvo que el archivo diga otra cosa.
 
@@ -31,5 +32,5 @@ Todas se tomaron el 2026-12-05 salvo que el archivo diga otra cosa.
 
 Cuando se decidan, cada una pasa a ser un registro nuevo:
 
-- Dónde guardar los datos off-chain del perfil (nombre, foto, bio).
+- Base y hosting de producción del backend (hoy SQLite local, ver [0007](0007-backend-monolito-rust.md)).
 - Quién hace cada parte.

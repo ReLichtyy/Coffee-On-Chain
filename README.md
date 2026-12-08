@@ -10,6 +10,7 @@ Proyecto para el [Pura Vida Hackathon](https://hackathon.oppialabs.com/) (Oppia 
 |---|---|
 | [contracts/](contracts/) | Contrato Soroban (Rust) |
 | [frontend/](frontend/) | App web: página del creador y muro de cafecitos |
+| [backend/](backend/) | Backend en Rust: indexa los eventos del contrato y sirve la API de lectura |
 | [widget/](widget/) | Widget incrustable de una línea (después del MVP) |
 | [scripts/](scripts/) | Deploy y utilidades de testnet |
 | [docs/](docs/) | Idea, hackathon, alcance, arquitectura, decisiones y plan de entrega |

@@ -2,41 +2,52 @@
 
 Cómo encajan las piezas de CoffeeOnChain cuando corre: qué vive dónde, quién le habla a quién y qué costuras se rompen en silencio si cambiás un lado sin el otro.
 
-Estado: **diseño para el MVP del hackathon**. Nada de esto está construido todavía. Lo marcado como _pendiente_ no está decidido; cuando se decida, va como un registro nuevo en [decisiones/](decisiones/README.md) y se actualiza acá.
+Estado: **MVP del hackathon en construcción**. Hoy existen:
+
+- El contrato, desplegado en testnet (ver [Dónde está desplegado](#dónde-está-desplegado)).
+- El frontend (`/`, `/crear`, `/:usuario`), que firma con Stellar Wallets Kit y lee del backend. Todavía sin publicar.
+- El backend (`backend/`): indexador y API de lectura escritos, todavía sin compilar ni probar.
+
+Cavos, ACTA y Trustless Work todavía no están integrados. Lo marcado como _pendiente_ no está decidido; cuando se decida, va como un registro nuevo en [decisiones/](decisiones/README.md) y se actualiza acá.
 
 ## Topología
 
 ```
-┌──────────────────────────── Navegador ────────────────────────────┐
-│  frontend/  (stack pendiente)                                      │
-│   · página pública del creador: perfil, botones de monto, muro     │
-│   · metas con barra de progreso                                    │
-│   · cómo se firma:                                                 │
-│       Cavos (wallet embebida, email o passkey)  ← camino principal │
-│       Freighter vía Stellar Wallets Kit         ← quien ya tiene   │
-└───────┬───────────────────┬────────────────────┬──────────────────┘
-        │ firma y envía     │ pide XDR sin firmar │ pide XDR sin firmar
-        ▼                   ▼                    ▼
-┌────────────────┐  ┌──────────────────┐  ┌──────────────────────┐
-│ Contrato       │  │ ACTA             │  │ Trustless Work       │
-│ CoffeeOnChain  │  │ credencial de    │  │ escrow por meta      │
-│ (Soroban,      │  │ supporter        │  │ (API + contratos     │
-│  contracts/)   │  │ (contratos       │  │  de Trustless Work)  │
-│                │  │  Soroban de ACTA)│  │                      │
-└───────┬────────┘  └──────────────────┘  └──────────┬───────────┘
-        │ USDC directo, misma tx                     │ USDC al escrow;
-        ▼                                            │ se libera al aprobar
-  Wallet del creador ◄───────────────────────────────┘ el hito
-
-        Eventos del contrato ──► el frontend los lee para armar el muro
-        Datos off-chain (nombre, foto, bio) ──► almacenamiento _pendiente_
+┌──────────────────────── Navegador ──────────────────────────┐
+│  frontend/  (Vite + React, estático)                        │
+│   · página pública del creador: perfil, monto, muro         │
+│   · metas con barra de progreso                             │
+│   · interfaz Wallet (frontend/src/wallet/):                 │
+│       Cavos (wallet embebida)  ← principal, pendiente       │
+│       Stellar Wallets Kit (Freighter...)  ← hoy             │
+└──────┬──────────────────────────────────────┬───────────────┘
+       │ firma y envía                        │ lee (GET /api/...)
+       │ (tip, register)                      │ pide XDR sin firmar
+       ▼                                      ▼
+┌────────────────┐  getEvents cada ~5 s  ┌──────────────────────────┐
+│ Contrato       │ ─────────────────────►│ backend/ (Rust, axum)    │
+│ CoffeeOnChain  │   eventos tip y       │  · indexador ► SQLite    │
+│ (Soroban,      │   register (vía RPC)  │  · API de lectura        │
+│  contracts/)   │                       │  · datos off-chain       │
+└───────┬────────┘                       │  · keys de ACTA y TW     │
+        │ USDC directo, misma tx         └─────┬──────────────┬─────┘
+        ▼                                      ▼              ▼
+  Wallet del creador ◄──────┐       ┌──────────────┐ ┌──────────────────┐
+                            │       │ ACTA         │ │ Trustless Work   │
+                            │       │ credencial   │ │ escrow por meta  │
+                            │       │ de supporter │ │                  │
+                            │       └──────────────┘ └────────┬─────────┘
+                            └──── USDC al escrow; se libera ──┘
+                                  al aprobar el hito
 ```
+
+Quién firma ([0007](decisiones/0007-backend-monolito-rust.md)): lo que hace una persona (registrarse, propinar, aportar a una meta) lo firma su wallet en el navegador; el backend nunca firma por un usuario. Las acciones de plataforma (emitir la credencial, aprobar o liberar una meta) las firmará el backend con una secret de plataforma en `.env`. ACTA, Trustless Work y la secret de plataforma todavía no están integrados.
 
 ## Los cuatro flujos
 
 ### 1. Propina directa (núcleo)
 
-Quien propina elige monto y mensaje público opcional, firma una llamada a `propinar` en nuestro contrato y el USDC va **de su wallet a la del creador en la misma transacción**. El contrato no guarda saldo ([0002](decisiones/0002-el-contrato-no-custodia-fondos.md)). Cada propina emite un evento con monto, quien paga, creador y mensaje; el muro se arma leyendo esos eventos, no una base de datos nuestra.
+Quien propina elige monto y mensaje público opcional, firma una llamada a `tip` en nuestro contrato y el USDC va **de su wallet a la del creador en la misma transacción**. El contrato no guarda saldo ([0002](decisiones/0002-el-contrato-no-custodia-fondos.md)). Cada propina emite un evento `tip` con creador, quien paga, monto, cafecitos y mensaje. El backend indexa esos eventos (y los `register`) en SQLite y el frontend arma el muro con su API; la base es un índice de lo que está en cadena, no la fuente de verdad.
 
 `require_auth` en toda función que mueva dinero o cambie un perfil: nadie propina en nombre de otro ni edita un perfil ajeno.
 
@@ -46,11 +57,11 @@ El camino principal para quien no tiene wallet de Stellar: entra con email o pas
 
 ### 3. ACTA: credencial de supporter
 
-Al juntar X cafecitos con un creador, quien apoya recibe una credencial verificable. El contenido exclusivo del creador se muestra solo si la wallet tiene esa credencial. Reemplaza el "token de acceso" que proponía `idea.md`. ACTA devuelve XDR sin firmar que firma la wallet del usuario.
+Al juntar X cafecitos con un creador, quien apoya recibe una credencial verificable. El contenido exclusivo del creador se muestra solo si la wallet tiene esa credencial. Reemplaza el "token de acceso" que proponía `idea.md`. Emitir la credencial es una acción de plataforma: la pide y la firma el backend (módulo `rewards`, todavía vacío), con la API key de ACTA guardada solo ahí.
 
 ### 4. Trustless Work: metas con garantía
 
-El creador crea una meta con un hito. Los aportes a esa meta van a un escrow de Trustless Work (no a nuestro contrato) y se liberan al creador cuando el hito se aprueba; si no se cumple, vuelven a quienes aportaron. Es la única excepción a "el dinero va directo" ([0005](decisiones/0005-metas-en-escrow-propinas-directas.md)). Trustless Work también devuelve XDR sin firmar.
+El creador crea una meta con un hito. Los aportes a esa meta van a un escrow de Trustless Work (no a nuestro contrato) y se liberan al creador cuando el hito se aprueba; si no se cumple, vuelven a quienes aportaron. Es la única excepción a "el dinero va directo" ([0005](decisiones/0005-metas-en-escrow-propinas-directas.md)). El backend (módulo `goals`, todavía vacío) habla con la API de Trustless Work: el aporte de una persona vuelve como XDR sin firmar que firma su wallet; aprobar o liberar la meta lo firma el backend.
 
 ## Qué va on-chain y qué no
 
@@ -60,19 +71,21 @@ Regla completa en [0003](decisiones/0003-que-es-publico-y-que-no.md). Resumen:
 |---|---|
 | Monto, wallets, fecha | On-chain (evento) |
 | Mensaje público | On-chain (evento), permanente |
-| Nombre, foto, bio, email | Off-chain, almacenamiento _pendiente_ |
-| Mensaje privado, contenido exclusivo | Off-chain |
+| Nombre, foto, bio, email | Off-chain, en el backend (SQLite hoy; base de producción _pendiente_) |
+| Mensaje privado, contenido exclusivo | Off-chain, en el backend |
 
 ## Costuras que se rompen en silencio
 
 Cosas que un lado asume del otro sin que nada lo verifique. Si tocás una, revisá el otro lado en el mismo cambio.
 
-- **Forma del evento de propina.** El contrato lo emite y el frontend lo decodifica para el muro. Cambiar un campo, su tipo o el orden de los topics deja el muro vacío sin ningún error a la vista.
-- **ID del contrato y red.** El frontend necesita el ID del contrato desplegado y la red (testnet). Un redeploy cambia el ID; si el frontend sigue apuntando al viejo, las propinas van a un contrato que nadie lee. Al redesplegar: actualizar `CONTRACT_ID` y `CONTRACT_START_LEDGER` en `frontend/src/config.ts`, regenerar `packages/coffee` y esta tabla.
-- **Lectura del muro.** El RPC de testnet revisa unos 10 000 ledgers por consulta y guarda unos 7 días de eventos. `loadTips` pagina con el cursor desde `CONTRACT_START_LEDGER`. Propinas más viejas que la retención no aparecen en el muro, aunque sí cuentan en los totales del contrato.
+- **Forma de los eventos `tip` y `register`.** El contrato los emite y el indexador del backend (`backend/src/indexer/`) los decodifica. Cambiar un campo, su tipo o los topics deja el muro sin propinas nuevas; el error queda solo en el log del backend.
+- **API del backend.** Los endpoints y la forma de sus respuestas están en [backend/README.md](../backend/README.md); el frontend los consume en `frontend/src/api/`. Cambiar un lado sin el otro rompe la página del creador. La URL va en `VITE_API_URL` (`frontend/src/config.ts`, por defecto `http://localhost:8080`) y el backend solo acepta los orígenes de `ALLOWED_ORIGIN` (CORS).
+- **ID del contrato y red.** El ID vive en dos lugares: `CONTRACT_ID` en `frontend/src/config.ts` (para firmar) y en `backend/src/config.rs` (para indexar), cada uno sobreescribible por variable de entorno. Un redeploy cambia el ID; si uno de los dos sigue apuntando al viejo, las propinas van a un contrato que nadie lee o el muro no las ve. Al redesplegar: actualizar los dos, `START_LEDGER` en `backend/src/config.rs`, regenerar `packages/coffee` y la tabla de abajo.
+- **Retención del RPC.** El RPC de testnet guarda unos 7 días de ledgers. El indexador arranca en `START_LEDGER` (ledger del deploy, en `backend/src/config.rs`) y después sigue desde su cursor guardado. Si el backend arranca por primera vez, o queda apagado, más tiempo que esa ventana, los eventos del hueco se pierden (el log lo avisa).
+- **Precio del creador.** `set_price` no emite evento: el `price` que sirve el backend es el del registro y puede quedar viejo.
 - **Contrato del USDC.** USDC de testnet y de mainnet son activos distintos (emisores distintos). Va por configuración, nunca escrito en el código.
-- **Quién firma el XDR de ACTA y Trustless Work.** Está sin confirmar que la wallet embebida de Cavos pueda firmar XDR de terceros. Si no puede, esas acciones se firman con Freighter y la demo tiene que mostrar ese camino. Ver [plan de entrega](plan-entrega-2026-12.md).
-- **Umbral de la credencial.** "X cafecitos" se cuenta desde los eventos del contrato; quien emite la credencial de ACTA y el muro tienen que contar igual (mismo creador, mismo activo, misma red).
+- **Quién firma el XDR de Trustless Work.** El aporte a una meta llega como XDR sin firmar que firma la wallet de la persona. Está sin confirmar que la wallet embebida de Cavos pueda firmar XDR de terceros. Si no puede, esos aportes se firman con Freighter y la demo tiene que mostrar ese camino. Ver [plan de entrega](plan-entrega-2026-12.md).
+- **Umbral de la credencial.** "X cafecitos" se cuenta desde los eventos del contrato; el módulo `rewards` del backend (que emite la credencial de ACTA) y el muro tienen que contar igual (mismo creador, mismo activo, misma red).
 
 ## Dónde está desplegado
 
@@ -82,5 +95,6 @@ Cosas que un lado asume del otro sin que nada lo verifique. Si tocás una, revis
 | USDC (SAC de Circle) | testnet | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Creador de prueba | testnet | `/cafecito_demo` (`GDED…E5RU`) |
 | Frontend | | _pendiente_ |
+| Backend | | _pendiente_ |
 
 Al desplegar, actualizá esta tabla en el mismo PR.
