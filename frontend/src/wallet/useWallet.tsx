@@ -82,7 +82,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [connecting, setConnecting] = useState(false)
   const [controls, setControls] = useState<CavosControls | null>(null)
   const [cavosFailed, setCavosFailed] = useState(false)
-  // Lives here, not in the connect form, so closing the nav dropdown mid sign-in keeps the code step.
+  // Lives here, not in the connect form, so closing the connect dialog mid sign-in keeps the code step.
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null)
   const returnTo = useRef(returnPathAtLoad)
   // True while this page load is the return from Google (it carried a callback
@@ -90,7 +90,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   // that sign-in on its own, so its outcome only reaches us as the SDK's error.
   const [googleReturn, setGoogleReturn] = useState(() => returnPathAtLoad?.waitForSdk ?? false)
   // Why the last sign-in started from the connect form failed. Lives here, not
-  // in the form, for the same reason as codeSentTo: the nav dropdown unmounts
+  // in the form, for the same reason as codeSentTo: the connect dialog unmounts
   // the form when it closes, and the wallet connect after a verified code can
   // take up to 45 s, so a failure would land in a form that is gone.
   const [signInError, setSignInError] = useState<string | null>(null)

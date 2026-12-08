@@ -74,10 +74,18 @@ export function SupporterSection({
     )
 
   return (
-    <section className="supporter" aria-labelledby={headingId}>
-      <h2 className="wall-title" id={headingId}>
-        {t.supporter.title}
-      </h2>
+    <section className="card sup supporter" aria-labelledby={headingId}>
+      <div className="sup-top">
+        <span className="medal" aria-hidden="true">
+          <span>{t.supporter.medal}</span>
+        </span>
+        <div>
+          <h2 className="card-title" id={headingId}>
+            {t.supporter.title}
+          </h2>
+          <p className="sup-by">{t.supporter.by}</p>
+        </div>
+      </div>
       {body}
     </section>
   )

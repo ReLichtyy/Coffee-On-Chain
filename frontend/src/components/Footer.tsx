@@ -7,12 +7,14 @@ import { NAV_LINKS } from './Nav'
 export function Footer() {
   const { t } = useI18n()
   return (
-    <footer className="foot torn-top">
-      <div className="wrap foot-grid">
-        <div className="foot-brand">
-          <Logo onDark />
-          <p>{t.footer.tagline}</p>
-        </div>
+    <footer className="wrap foot">
+      <div className="foot-brand">
+        <a {...linkProps('/')} aria-label={t.nav.home}>
+          <Logo />
+        </a>
+        <p>{t.footer.tagline}</p>
+      </div>
+      <div className="foot-nav">
         <ul className="foot-links">
           {NAV_LINKS.map((l) => (
             <li key={l.to}>
@@ -26,24 +28,22 @@ export function Footer() {
         <ul className="foot-links">
           <li>
             <a href={contractUrl()} target="_blank" rel="noreferrer">
-              {t.footer.contract}
+              {t.footer.contract} ↗
             </a>
           </li>
           <li>
             <a href={GITHUB_URL} target="_blank" rel="noreferrer">
-              {t.footer.code}
+              {t.footer.code} ↗
             </a>
           </li>
           <li>
             <a href="https://stellar.org" target="_blank" rel="noreferrer">
-              {t.footer.stellar}
+              {t.footer.stellar} ↗
             </a>
           </li>
         </ul>
       </div>
-      <div className="wrap foot-note">
-        <span>{t.footer.note}</span>
-      </div>
+      <p className="foot-note">{t.footer.note}</p>
     </footer>
   )
 }

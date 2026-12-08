@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Footer } from './components/Footer'
 import { Nav } from './components/Nav'
+import { PageNote } from './components/PageNote'
 import { I18nProvider, useI18n } from './i18n'
 import { useRoute } from './lib/router'
 import { WalletProvider } from './wallet/useWallet'
@@ -27,13 +28,7 @@ function Shell() {
         {route.name === 'home' && <Home />}
         {route.name === 'create' && <Create />}
         {/* Shown only until WalletProvider sends the page back to where the Google sign-in started. */}
-        {route.name === 'authCallback' && (
-          <section className="section page-top">
-            <p className="wrap muted" role="status">
-              {t.connect.signingIn}
-            </p>
-          </section>
-        )}
+        {route.name === 'authCallback' && <PageNote busy title={t.connect.signingIn} />}
         {route.name === 'creator' && <CreatorPage key={route.handle} handle={route.handle} />}
       </main>
       <Footer />
