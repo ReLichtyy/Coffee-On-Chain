@@ -561,7 +561,7 @@ where
             Err::<Step, ApiError>(err)
         };
 
-        if let Err(err) = self.ensure_vault(rt, wallet, now).await {
+        if let Err(err) = self.ensure_vault(rt, wallet, &vault, now).await {
             return fail(err).await;
         }
         let envelope = match self.signed_issue(rt, record, wallet, &vault, &vc_id, threshold, now).await {
@@ -630,9 +630,17 @@ where
         }
     }
 
-    /// Deploys the wallet's vault, sponsored by the issuer, unless ACTA
-    /// reports it already exists.
-    async fn ensure_vault(&self, rt: &Runtime<A, X>, wallet: &str, now: i64) -> Result<(), ApiError> {
+    /// Deploys the wallet's vault, sponsored by the issuer, unless it already
+    /// exists on-chain or ACTA reports it already exists.
+    ///
+    /// Checking on-chain first avoids calling ACTA's `/sponsored-vault/create`
+    /// for a supporter who already has a vault (retry or second creator): on
+    /// testnet, ACTA returns `400 bad_request` instead of `409` when the vault
+    /// is already deployed.
+    async fn ensure_vault(&self, rt: &Runtime<A, X>, wallet: &str, vault: &str, now: i64) -> Result<(), ApiError> {
+        if rt.chain.vault_exists(vault).await.map_err(|e| ApiError::Chain(e.to_string()))? {
+            return Ok(());
+        }
         let did_uri = wallet_did(rt.network, wallet);
         let unsigned = match acta::prepare_sponsored_vault(&rt.acta, &rt.factory, rt.issuer.address(), wallet, &did_uri).await {
             Ok(xdr) => xdr,
@@ -1989,5 +1997,37 @@ mod tests {
         assert_eq!(view.credential.expect("credential").status, CredentialStatus::Issued);
         assert!(w.acta().requests.lock().expect("lock").is_empty(), "nothing built while the row is held");
         drop(held);
+    }
+
+    /// Regression test: ACTA's `/sponsored-vault/create` returns `400 bad_request`
+    /// on testnet when the vault already exists on-chain. Checking the vault's
+    /// contract instance via our RPC skips the deploy call altogether.
+    #[tokio::test]
+    async fn skips_vault_deploy_when_vault_already_exists_on_chain() {
+        let w = world(true).await;
+        w.tips(&w.fan, 3).await;
+        w.answer_good(&w.fan.address);
+        // Simulate live ACTA behavior if `/sponsored-vault/create` were called.
+        w.acta().answer(DEPLOY, vec![Err((400, "bad_request".into()))]);
+        w.chain().existing_vaults.lock().expect("lock").insert(w.vault(&w.fan.address));
+
+        let view = w.service.claim("ana", &w.fan.address, now()).await.expect("issued without deploy");
+        assert_eq!(view.credential.expect("credential").status, CredentialStatus::Issued);
+        assert_eq!(w.acta().calls(DEPLOY), 0, "existing vault skipped ACTA deploy");
+        assert_eq!(w.acta().calls(ISSUE), 1);
+    }
+
+    #[tokio::test]
+    async fn vault_exists_rpc_error_fails_attempt_without_calling_acta() {
+        let w = world(true).await;
+        w.tips(&w.fan, 3).await;
+        w.answer_good(&w.fan.address);
+        *w.chain().vault_exists_error.lock().expect("lock") = Some("rpc down".into());
+
+        let err = w.service.claim("ana", &w.fan.address, now()).await.expect_err("rpc error");
+        assert!(matches!(err, ApiError::Chain(_)), "{err:?}");
+        assert_eq!(w.credential().await.expect("row").status, CredentialStatus::Failed);
+        assert_eq!(w.acta().calls(DEPLOY), 0);
+        assert_eq!(w.acta().calls(ISSUE), 0);
     }
 }

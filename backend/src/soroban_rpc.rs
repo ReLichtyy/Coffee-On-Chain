@@ -115,6 +115,22 @@ pub async fn native_balance(client: &stellar_rpc_client::Client, address: &str) 
         .map_err(|e| ChainError(e.to_string()))
 }
 
+/// Whether `contract` (`C...`) has a live contract instance on-chain.
+pub async fn contract_exists(client: &stellar_rpc_client::Client, contract: &str) -> Result<bool, ChainError> {
+    let address: ScAddress = contract
+        .parse()
+        .map_err(|_| ChainError(format!("invalid contract address {contract:?}")))?;
+    if !matches!(address, ScAddress::Contract(_)) {
+        return Err(ChainError(format!("expected a contract address, got {contract:?}")));
+    }
+    let key = LedgerKey::ContractData(LedgerKeyContractData {
+        contract: address,
+        key: ScVal::LedgerKeyContractInstance,
+        durability: ContractDataDurability::Persistent,
+    });
+    Ok(!contract_data(client, &[key]).await?.is_empty())
+}
+
 /// `getLedgerEntries` for contract data: the values found, keyed by the
 /// contract that holds each one. Missing entries are simply absent.
 pub async fn contract_data(
@@ -264,5 +280,13 @@ mod tests {
         assert!(matches!(outcome, Err(SendError::Unknown(_))), "{outcome:?}");
         let outcome = submit(&rpc_answering(answer("SOMETHING_NEW", None))).await;
         assert!(matches!(outcome, Err(SendError::Unknown(_))), "{outcome:?}");
+    }
+
+    #[tokio::test]
+    async fn contract_exists_rejects_non_contract_addresses() {
+        let client = stellar_rpc_client::Client::new("http://127.0.0.1:1").expect("client");
+        assert!(contract_exists(&client, "not-an-address").await.is_err());
+        let account = PlatformKey::from_seed(&[2; 32]).expect("key");
+        assert!(contract_exists(&client, account.address()).await.is_err());
     }
 }

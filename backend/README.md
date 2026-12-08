@@ -224,7 +224,7 @@ Lo arman `signed_message` (`src/modules/creators/rewards.rs`) y `rewardsMessage`
 
 **Reclamar.** `POST /api/creators/{handle}/supporter` con `{ "wallet": "G..." }` (5 por minuto por cliente, 429 `rate_limited`). Si la wallet no llega al umbral: 403 `not_eligible`. Con la credencial apagada por configuración: 503 `rewards_unavailable`. Un intento nuevo (no el reenvío de uno `pending`) se niega con 503 `rewards_paused` y log `error` si ya hubo 15 intentos para ese creador o 200 en total en las últimas 24 horas, o si la cuenta emisora tiene menos de 50 XLM; si su saldo no se puede leer, 502 `chain_error`. Si no, la cuenta emisora:
 
-1. Pide a ACTA el deploy patrocinado de la bóveda de la wallet (`POST /contracts/sponsored-vault/create`, `didUri` `did:pkh:stellar:testnet:<wallet>`). Si ACTA responde 409 `vault_already_exists`, lo saltea.
+1. Consulta primero en el RPC de Soroban si la bóveda derivada de la wallet ya existe en la red (`LedgerKeyContractInstance`). Si no existe, pide a ACTA el deploy patrocinado (`POST /contracts/sponsored-vault/create`, `didUri` `did:pkh:stellar:testnet:<wallet>`). Si ACTA responde 409 `vault_already_exists`, también lo saltea.
 2. Pide la emisión (`POST /contracts/vc/issue`) con `vcId` `sup-<wallet del creador>` y este `vcData` (sin datos personales; ACTA lo cifra antes de guardarlo):
 
    ```json

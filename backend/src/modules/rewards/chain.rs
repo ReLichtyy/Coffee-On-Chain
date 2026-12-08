@@ -8,7 +8,7 @@ use std::future::Future;
 use stellar_xdr::TransactionEnvelope;
 
 pub use crate::soroban_rpc::{ChainError, SendError, TxStatus};
-use crate::soroban_rpc::{native_balance, submit_transaction, transaction_status};
+use crate::soroban_rpc::{contract_exists, native_balance, submit_transaction, transaction_status};
 
 pub trait RewardsChain: Send + Sync {
     fn transaction(&self, hash: [u8; 32]) -> impl Future<Output = Result<TxStatus, ChainError>> + Send;
@@ -19,6 +19,9 @@ pub trait RewardsChain: Send + Sync {
 
     /// XLM balance of `account` (`G...`) in stroops.
     fn xlm_balance(&self, account: &str) -> impl Future<Output = Result<i64, ChainError>> + Send;
+
+    /// Whether the supporter's ACTA vault contract (`C...`) is already deployed.
+    fn vault_exists(&self, vault: &str) -> impl Future<Output = Result<bool, ChainError>> + Send;
 }
 
 /// The real RPC.
@@ -44,6 +47,10 @@ impl RewardsChain for RpcRewardsChain {
     async fn xlm_balance(&self, account: &str) -> Result<i64, ChainError> {
         native_balance(&self.client, account).await
     }
+
+    async fn vault_exists(&self, vault: &str) -> Result<bool, ChainError> {
+        contract_exists(&self.client, vault).await
+    }
 }
 
 #[cfg(test)]
@@ -51,6 +58,7 @@ pub mod mock {
     //! An RPC where every sent transaction lands on the next read, unless a
     //! test sets another [`Outcome`].
 
+    use std::collections::HashSet;
     use std::sync::{Arc, Mutex};
 
     use tokio::sync::{Notify, Semaphore};
@@ -81,6 +89,10 @@ pub mod mock {
         pub refuse_send: Mutex<Option<SendError>>,
         /// The issuer's XLM balance in stroops, or the error reading it.
         pub balance: Mutex<Result<i64, String>>,
+        /// Vault contracts (`C...`) reported as already deployed on-chain.
+        pub existing_vaults: Mutex<HashSet<String>>,
+        /// When set, `vault_exists` fails with this error.
+        pub vault_exists_error: Mutex<Option<String>>,
         /// When set, every status read of a sent transaction signals
         /// `status_waiting`, then waits for a permit here: a test holds a
         /// claim while it confirms its issue.
@@ -98,6 +110,8 @@ pub mod mock {
                 refuse_send: Mutex::default(),
                 // 10 000 XLM: well above the floor.
                 balance: Mutex::new(Ok(100_000_000_000)),
+                existing_vaults: Mutex::default(),
+                vault_exists_error: Mutex::default(),
                 status_gate: Mutex::default(),
                 status_waiting: Notify::new(),
             }
@@ -142,6 +156,13 @@ pub mod mock {
 
         async fn xlm_balance(&self, _account: &str) -> Result<i64, ChainError> {
             self.balance.lock().expect("lock").clone().map_err(ChainError)
+        }
+
+        async fn vault_exists(&self, vault: &str) -> Result<bool, ChainError> {
+            if let Some(err) = self.vault_exists_error.lock().expect("lock").clone() {
+                return Err(ChainError(err));
+            }
+            Ok(self.existing_vaults.lock().expect("lock").contains(vault))
         }
     }
 }
