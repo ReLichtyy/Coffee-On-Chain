@@ -17,6 +17,12 @@ export interface CavosLogin {
   /** False until the Cavos SDK has loaded: the sign-in buttons wait for it. */
   ready: boolean
   loading: boolean
+  /**
+   * Why the Google sign-in this page load came back from failed (SDK text,
+   * untranslated). Null otherwise: a failed silent reconnect at startup is not
+   * a sign-in the person asked for, and email sign-in reports its own errors
+   * through the promises it returns.
+   */
   error: string | null
   needsDeviceApproval: boolean
   /** The email the last code went to, while that code waits to be entered. */
@@ -78,6 +84,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   // Lives here, not in the connect form, so closing the nav dropdown mid sign-in keeps the code step.
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null)
   const returnTo = useRef(returnPathAtLoad)
+  // True while this page load is the return from Google (it carried a callback
+  // code) and the person has not started another sign-in since. The SDK finishes
+  // that sign-in on its own, so its outcome only reaches us as the SDK's error.
+  const [googleReturn, setGoogleReturn] = useState(() => returnPathAtLoad?.waitForSdk ?? false)
 
   useEffect(() => {
     extensionSession.restore().then(setExtAddress)
@@ -149,10 +159,15 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     return {
       ready: true,
       loading: controls.loading,
-      error: controls.error,
+      // The SDK also sets its error when the silent reconnect at startup fails
+      // (e.g. a stored identity with no login token in this tab, which is just
+      // "not signed in"); the SDK logs that one itself. Only the Google return
+      // is a sign-in the person started that has no promise of ours to fail.
+      error: googleReturn ? controls.error : null,
       needsDeviceApproval: controls.needsDeviceApproval,
       codeSentTo,
       async loginWithGoogle() {
+        setGoogleReturn(false)
         await dropExtension()
         const here = window.location.pathname + window.location.search + window.location.hash
         sessionStorage.setItem(RETURN_KEY, here)
@@ -168,17 +183,19 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         }
       },
       async sendEmailCode(email) {
+        setGoogleReturn(false)
         await controls.sendEmailCode(email)
         setCodeSentTo(email)
       },
       async verifyEmailCode(email, code) {
+        setGoogleReturn(false)
         await dropExtension()
         await controls.verifyEmailCode(email, code)
         setCodeSentTo(null)
       },
       cancelEmailCode,
     }
-  }, [controls, cavosFailed, codeSentTo, dropExtension])
+  }, [controls, cavosFailed, codeSentTo, dropExtension, googleReturn])
 
   const wallet = useMemo(() => cavosWalletNow ?? (extAddress ? extensionWallet(extAddress) : null), [cavosWalletNow, extAddress])
 

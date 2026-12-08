@@ -16,7 +16,11 @@ export interface CavosControls {
   wallet: Wallet | null
   /** A sign-in or connect is in flight (including the return from Google). */
   loading: boolean
-  /** Last sign-in or connect error from the SDK, untranslated. */
+  /**
+   * The SDK's `authError`, untranslated: the last failed sign-in or connect of
+   * any kind, including the silent reconnect it runs at startup. The
+   * WalletProvider decides which of these the person should see.
+   */
   error: string | null
   needsDeviceApproval: boolean
   /** Redirects to Google; the page comes back to the URL it started from. */
