@@ -793,4 +793,37 @@ mod tests {
         let methods = response.headers()[header::ACCESS_CONTROL_ALLOW_METHODS].to_str().expect("ascii");
         assert!(methods.contains("PUT"), "{methods}");
     }
+
+    #[tokio::test]
+    async fn creator_svg_card_returns_svg_headers_and_404_when_missing() {
+        let app = app().await;
+        let response = app
+            .clone()
+            .oneshot(
+                Request::get("/api/creators/ana/card.svg?accent=roast&banner=mist&wall=1&lang=en")
+                    .body(Body::empty())
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "image/svg+xml; charset=utf-8");
+        assert_eq!(response.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        assert!(response.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .expect("csp")
+            .contains("default-src 'none'"));
+        let bytes = to_bytes(response.into_body(), 128 * 1024).await.expect("body");
+        let svg = String::from_utf8(bytes.to_vec()).expect("utf8");
+        assert!(svg.starts_with("<svg ") && svg.ends_with("</svg>"));
+        assert!(svg.contains("@ana"));
+        assert!(svg.contains("#8a5636"), "roast accent");
+        assert!(svg.contains("#efede8"), "mist banner");
+
+        let missing = app
+            .oneshot(Request::get("/api/creators/nobody/card.svg").body(Body::empty()).expect("request"))
+            .await
+            .expect("response");
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    }
 }

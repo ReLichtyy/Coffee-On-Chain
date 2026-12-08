@@ -2,11 +2,13 @@
 
 use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
-use axum::http::StatusCode;
+use axum::http::{header, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
 use axum::routing::{get, put};
 use axum::{Json, Router};
 use serde::Deserialize;
 
+use super::card::{self, CardOptions};
 use super::model::{CreatorView, HandleOwner, Stats};
 use super::profile::{ProfileUpdate, PROFILE_BODY_MAX};
 use super::rewards::{RewardsSummary, RewardsUpdate, REWARDS_BODY_MAX};
@@ -18,6 +20,7 @@ use crate::modules::tips::model::TipPage;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/api/creators/{handle}", get(get_creator))
+        .route("/api/creators/{handle}/card.svg", get(get_creator_card))
         .route("/api/creators/{handle}/tips", get(get_tips))
         .route(
             "/api/creators/{handle}/profile",
@@ -35,6 +38,58 @@ pub fn router() -> Router<AppState> {
 /// `GET /api/creators/{handle}`: creator plus aggregated support.
 async fn get_creator(State(state): State<AppState>, Path(handle): Path<String>) -> Result<Json<CreatorView>, ApiError> {
     Ok(Json(state.creators.by_handle(&handle).await?))
+}
+
+#[derive(Debug, Deserialize)]
+struct CardQuery {
+    accent: Option<String>,
+    banner: Option<String>,
+    wall: Option<String>,
+    lang: Option<String>,
+}
+
+/// `GET /api/creators/{handle}/card.svg`: live creator card SVG for Markdown /
+/// GitHub README embeds. Visual options come from query parameters; profile,
+/// stats, active goal and optional wall tips come live from the database.
+async fn get_creator_card(
+    State(state): State<AppState>,
+    Path(handle): Path<String>,
+    query: Result<Query<CardQuery>, QueryRejection>,
+) -> Result<Response, ApiError> {
+    let options = match query {
+        Ok(Query(q)) => CardOptions::from_params(
+            q.accent.as_deref(),
+            q.banner.as_deref(),
+            q.wall.as_deref(),
+            q.lang.as_deref(),
+        ),
+        Err(_) => CardOptions::default(),
+    };
+    let creator = state.creators.by_handle(&handle).await?;
+    let tips = if options.show_wall {
+        state.creators.tips(&handle, None, Some(2)).await?.tips
+    } else {
+        Vec::new()
+    };
+    let goal = match state.goals.current(&handle).await {
+        Ok(goal) => Some(goal),
+        Err(ApiError::GoalNotFound) => None,
+        Err(err) => {
+            tracing::warn!(%handle, error = %err, "could not read goal for creator SVG card; omitting goal bar");
+            None
+        }
+    };
+    let svg = card::render(&creator, goal.as_ref(), &tips, options);
+    let mut response = (StatusCode::OK, svg).into_response();
+    let headers = response.headers_mut();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/svg+xml; charset=utf-8"));
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("public, max-age=60"));
+    headers.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("default-src 'none'; style-src 'unsafe-inline'"),
+    );
+    Ok(response)
 }
 
 /// `PUT /api/creators/{handle}/profile`: saves the off-chain profile, signed

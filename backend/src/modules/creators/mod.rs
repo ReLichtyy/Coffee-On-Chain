@@ -3,6 +3,7 @@
 //! resolution and the creator's wall. Reads aggregated support from the tips
 //! module.
 
+pub mod card;
 pub mod model;
 pub mod profile;
 pub mod repository;
