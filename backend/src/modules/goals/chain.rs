@@ -5,30 +5,12 @@
 
 use std::future::Future;
 
-use stellar_xdr::{
-    ContractDataDurability, Hash, LedgerEntryData, LedgerKey, LedgerKeyContractData, Limits, ReadXdr, ScAddress,
-    ScSymbol, ScVal,
-};
-use thiserror::Error;
+use stellar_xdr::{LedgerKey, ScAddress, ScVal};
 
 use super::escrow::{EscrowOnChain, EscrowState};
-use crate::stellar_tx::{i128_value, map_field, return_value};
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum TxStatus {
-    /// Unknown to the RPC: not submitted yet, still pending, or older than
-    /// its retention window.
-    NotFound,
-    Failed,
-    Success {
-        /// Return value of the Soroban call, when the meta has one.
-        return_value: Option<ScVal>,
-    },
-}
-
-#[derive(Debug, Error)]
-#[error("{0}")]
-pub struct ChainError(pub String);
+pub use crate::soroban_rpc::{ChainError, TxStatus};
+use crate::soroban_rpc::{contract_data, contract_data_key, symbol, transaction_status};
+use crate::stellar_tx::{i128_value, map_field};
 
 pub trait Chain: Send + Sync {
     fn transaction(&self, hash: [u8; 32]) -> impl Future<Output = Result<TxStatus, ChainError>> + Send;
@@ -48,20 +30,6 @@ fn escrow_key(escrow: &ScAddress) -> Result<LedgerKey, ChainError> {
 /// `DataKey::Balance(Address)` in persistent storage.
 fn balance_key(token: &ScAddress, holder: &ScAddress) -> Result<LedgerKey, ChainError> {
     contract_data_key(token.clone(), vec![symbol("Balance")?, ScVal::Address(holder.clone())])
-}
-
-fn contract_data_key(contract: ScAddress, key: Vec<ScVal>) -> Result<LedgerKey, ChainError> {
-    let key = key.try_into().map_err(|_| ChainError("ledger key too long".into()))?;
-    Ok(LedgerKey::ContractData(LedgerKeyContractData {
-        contract,
-        key: ScVal::Vec(Some(key)),
-        durability: ContractDataDurability::Persistent,
-    }))
-}
-
-fn symbol(name: &str) -> Result<ScVal, ChainError> {
-    let name = name.try_into().map_err(|_| ChainError(format!("invalid symbol {name}")))?;
-    Ok(ScVal::Symbol(ScSymbol(name)))
 }
 
 fn contract(address: &str) -> Result<ScAddress, ChainError> {
@@ -94,43 +62,21 @@ impl RpcChain {
 
 impl Chain for RpcChain {
     async fn transaction(&self, hash: [u8; 32]) -> Result<TxStatus, ChainError> {
-        let response = self
-            .client
-            .get_transaction(&Hash(hash))
-            .await
-            .map_err(|e| ChainError(e.to_string()))?;
-        Ok(match response.status.as_str() {
-            "SUCCESS" => TxStatus::Success {
-                return_value: response.result_meta.as_ref().and_then(return_value).cloned(),
-            },
-            "FAILED" => TxStatus::Failed,
-            "NOT_FOUND" => TxStatus::NotFound,
-            other => return Err(ChainError(format!("unknown transaction status {other:?}"))),
-        })
+        transaction_status(&self.client, hash).await
     }
 
     async fn escrow(&self, escrow: &str, token: &str) -> Result<EscrowOnChain, ChainError> {
         let escrow_address = contract(escrow)?;
         let token_address = contract(token)?;
         let keys = [escrow_key(&escrow_address)?, balance_key(&token_address, &escrow_address)?];
-        let response = self
-            .client
-            .get_ledger_entries(&keys)
-            .await
-            .map_err(|e| ChainError(e.to_string()))?;
         let mut state = None;
         // No balance entry: the escrow never held the token.
         let mut balance = 0;
-        for entry in response.entries.unwrap_or_default() {
-            let data = LedgerEntryData::from_xdr_base64(&entry.xdr, Limits::none())
-                .map_err(|e| ChainError(format!("unreadable ledger entry: {e}")))?;
-            let LedgerEntryData::ContractData(data) = data else {
-                return Err(ChainError("the RPC returned a ledger entry that is not contract data".into()));
-            };
-            if data.contract == escrow_address {
-                state = Some(EscrowState::from_scval(&data.val).map_err(|e| ChainError(format!("escrow {escrow}: {e}")))?);
-            } else if data.contract == token_address {
-                balance = balance_amount(&data.val)?;
+        for (contract, _key, value) in contract_data(&self.client, &keys).await? {
+            if contract == escrow_address {
+                state = Some(EscrowState::from_scval(&value).map_err(|e| ChainError(format!("escrow {escrow}: {e}")))?);
+            } else if contract == token_address {
+                balance = balance_amount(&value)?;
             }
         }
         let escrow = state.ok_or_else(|| ChainError(format!("escrow {escrow} has no data on-chain")))?;
@@ -212,6 +158,8 @@ pub mod mock {
 
 #[cfg(test)]
 mod tests {
+    use stellar_xdr::ContractDataDurability;
+
     use super::*;
     use crate::stellar_tx::test_support::{i128_arg, struct_val};
 

@@ -22,6 +22,10 @@ http-body-util = "0.1.5"
 hyper = { version = "1.13.1", features = ["client", "http1"] }
 hyper-rustls = { version = "0.27.10", default-features = false, features = ["http1", "tls12", "logging", "ring"] }
 hyper-util = { version = "0.1.21", features = ["client-legacy", "tokio", "http1"] }
+# The JSON-RPC trait behind stellar-rpc-client's HttpClient (soroban_rpc.rs calls
+# sendTransaction with it). Already in the tree through stellar-rpc-client, with
+# the same version and the "client" feature jsonrpsee-http-client turns on.
+jsonrpsee-core = { version = "0.26.2", default-features = false, features = ["client"] }
 # Ed25519 and SHA-256 for SEP-53 signed messages (profile edits) and for the
 # platform's signatures on goal transactions. Already in the tree through rustls.
 ring = "0.17.14"
@@ -30,7 +34,9 @@ rustls-platform-verifier = "0.5.3"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.145"
 sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros"] }
-stellar-rpc-client = "30.0.0"
+# Pinned: soroban_rpc.rs sends transactions through this exact version's
+# HttpClient and SendTransactionResponse (to read the TRY_AGAIN_LATER status).
+stellar-rpc-client = "=30.0.0"
 # Decodes the platform's secret seed (S...). Already in the tree through stellar-xdr.
 stellar-strkey = "1.0.1"
 stellar-xdr = { version = "30.0.0", features = ["std", "base64"] }

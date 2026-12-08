@@ -86,6 +86,10 @@ mod tests {
         async fn totals(&self, _creator: &str, _supporter: Option<&str>) -> Result<Totals, RepoError> {
             Ok(Totals::default())
         }
+
+        async fn count_at_least(&self, _creator: &str, _supporter: &str, _min_amount: i128) -> Result<u32, RepoError> {
+            Ok(0)
+        }
     }
 
     #[tokio::test]

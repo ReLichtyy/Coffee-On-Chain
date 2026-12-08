@@ -40,11 +40,12 @@ Los 3 funcionan en Stellar testnet (verificado en sus docs el 2026-12-05):
 | Trustless Work | `@trustless-work/escrow` (`TrustlessWorkConfig` con API key) | Testnet: `https://dev.api.trustlesswork.com`. Devuelve XDR sin firmar que firma la wallet del usuario. USDC de testnet: trustline + faucet de Circle |
 | ACTA | `@acta-team/credentials` (`ActaConfig`) | Contratos en Soroban; la URL de testnet trae los IDs de contrato ya configurados. También devuelve XDR sin firmar |
 
-Ojo: Trustless Work y ACTA devuelven transacciones para firmar. Hay que confirmar que la wallet embebida de Cavos pueda firmar ese XDR; si no, esas acciones se firman con Freighter.
+Ojo: Trustless Work y ACTA devuelven transacciones para firmar. `@cavos/kit` 0.7.0 (la versión fijada en [0008](decisiones/0008-cavos-kit-para-propinas.md)) tiene `signXdr(unsignedXdr)`, que firma con la clave de control de la cuenta Cavos (revisado en `node_modules/@cavos/kit/dist` el 2026-12-08), pero no se probó contra el XDR de Trustless Work: las metas se siguen firmando con Freighter. La credencial de ACTA no necesita firma del supporter: la emite la plataforma desde el backend ([0012](decisiones/0012-credencial-supporter-acta.md)); el supporter solo firma un mensaje para ver el contenido exclusivo (`signMessage` de Freighter o de Cavos).
 
 Recursos que pasaron los equipos de cada track:
 
 - **Cavos:** docs para IA https://docs.cavos.xyz/llms-full.txt · backoffice https://cavos.xyz · demo https://demo.cavos.xyz
+- **ACTA:** API (OpenAPI) https://sandbox-api.acta.build/docs/specs/openapi-public.json · contratos https://github.com/ACTA-Team/contracts-acta · skill para agentes en https://github.com/ACTA-Team/skills (referencia de la API y códigos de error).
 - **Trustless Work:** API key en https://dapp.trustlesswork.com (Settings > API Keys) · Escrow Lab https://demo.trustlesswork.com · SDK de React https://docs.trustlesswork.com/trustless-work/escrow-react-sdk/getting-started · componentes https://blocks.trustlesswork.com · skill para agentes: `npx skills add trustless-work/trustlesswork-skill` · MCP https://docs.trustlesswork.com/trustless-work/ai/mcp. Todo en testnet.
 
 ## Qué se entrega

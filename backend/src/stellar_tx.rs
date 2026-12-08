@@ -13,10 +13,11 @@ use ring::digest::{digest, SHA256};
 use ring::signature::{Ed25519KeyPair, KeyPair, UnparsedPublicKey, ED25519};
 use stellar_xdr::{
     AccountId, AlphaNum12, AlphaNum4, Asset, AssetCode12, AssetCode4, BytesM, ContractId, ContractIdPreimage,
-    DecoratedSignature, Hash, HashIdPreimage, HashIdPreimageContractId, HostFunction, InvokeContractArgs,
-    InvokeHostFunctionOp, Limits, MuxedAccount, OperationBody, Preconditions, PublicKey, ReadXdr, ScAddress, ScMap,
-    ScVal, Signature, SignatureHint, SorobanAuthorizationEntry, TimeBounds, TimePoint, TransactionEnvelope,
-    TransactionMeta, Uint256, WriteXdr,
+    ContractIdPreimageFromAddress, DecoratedSignature, Hash, HashIdPreimage, HashIdPreimageContractId, HostFunction,
+    InvokeContractArgs, InvokeHostFunctionOp, Limits, MuxedAccount, OperationBody, Preconditions, PublicKey, ReadXdr,
+    ScAddress, ScMap, ScVal, Signature, SignatureHint, SorobanAuthorizationEntry, SorobanAuthorizedFunction,
+    SorobanAuthorizedInvocation, SorobanCredentials, TimeBounds, TimePoint, TransactionEnvelope, TransactionMeta,
+    Uint256, WriteXdr,
 };
 use thiserror::Error;
 
@@ -184,6 +185,27 @@ pub fn invocation(envelope: &TransactionEnvelope) -> Option<Invocation<'_>> {
     })
 }
 
+/// What the source account authorizes below the operation's own call: the
+/// sub-invocations of its authorization entry, empty when the operation
+/// carries none. Fails when there is more than one entry, an entry for
+/// another address, or one for a call other than the operation's.
+pub fn source_auth_subcalls<'a>(invocation: &Invocation<'a>) -> Result<&'a [SorobanAuthorizedInvocation], String> {
+    if invocation.auth.len() > 1 {
+        return Err(format!("it carries {} authorizations, expected at most 1", invocation.auth.len()));
+    }
+    let Some(entry) = invocation.auth.first() else {
+        return Ok(&[]);
+    };
+    if !matches!(entry.credentials, SorobanCredentials::SourceAccount) {
+        return Err("it carries an authorization for another address".into());
+    }
+    let root = &entry.root_invocation;
+    if !matches!(&root.function, SorobanAuthorizedFunction::ContractFn(args) if args == invocation.call) {
+        return Err("its authorization is for a different call".into());
+    }
+    Ok(root.sub_invocations.as_slice())
+}
+
 /// Fee the source account offers to pay, in stroops (resource fee included).
 pub fn fee(envelope: &TransactionEnvelope) -> Option<u32> {
     match envelope {
@@ -268,9 +290,33 @@ pub fn asset_contract(code: &str, issuer: &str, network_id: [u8; 32]) -> Option<
         }
         _ => return None,
     };
+    contract_id(network_id, ContractIdPreimage::Asset(asset))
+}
+
+/// Contract id (`C...`) of the native asset's (XLM) Stellar Asset Contract
+/// on the network `network_id`.
+pub fn native_asset_contract(network_id: [u8; 32]) -> Option<String> {
+    contract_id(network_id, ContractIdPreimage::Asset(Asset::Native))
+}
+
+/// Contract id (`C...`) that a contract (or account) `deployer` gets when it
+/// deploys with `salt` on the network `network_id` (`deploy_v2` and the
+/// deployer's `with_current_contract(salt)` in Soroban).
+pub fn deployed_contract_id(deployer: &ScAddress, salt: [u8; 32], network_id: [u8; 32]) -> Option<String> {
+    contract_id(
+        network_id,
+        ContractIdPreimage::Address(ContractIdPreimageFromAddress {
+            address: deployer.clone(),
+            salt: Uint256(salt),
+        }),
+    )
+}
+
+/// SHA-256 of the `HashIdPreimage::ContractId` of `preimage`, as a strkey.
+fn contract_id(network_id: [u8; 32], preimage: ContractIdPreimage) -> Option<String> {
     let preimage = HashIdPreimage::ContractId(HashIdPreimageContractId {
         network_id: Hash(network_id),
-        contract_id_preimage: ContractIdPreimage::Asset(asset),
+        contract_id_preimage: preimage,
     });
     let encoded = preimage.to_xdr(Limits::none()).ok()?;
     let mut id = [0u8; 32];

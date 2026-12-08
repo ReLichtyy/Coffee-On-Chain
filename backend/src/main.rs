@@ -2,16 +2,20 @@
 //! a read API for the frontend, plus the off-chain creator profile, written
 //! only with the owner's signed message. It never signs for a user. For
 //! Trustless Work goals it prepares transactions for wallets to sign and signs
-//! only as the platform (docs/decisiones/0011).
+//! only as the platform (docs/decisiones/0011). For supporter credentials it
+//! signs only as the ACTA issuer (docs/decisiones/0012).
 
 mod app;
 mod clock;
 mod config;
 mod db;
 mod error;
+mod http_json;
 mod indexer;
+mod keccak;
 mod modules;
 mod rate_limit;
+mod soroban_rpc;
 mod stellar;
 mod stellar_tx;
 
@@ -24,8 +28,8 @@ use tokio::sync::watch;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::EnvFilter;
 
-use crate::app::{router, AppState, GoalsRuntime};
-use crate::config::{Config, ConfigError, GoalsSetting};
+use crate::app::{router, AppState, GoalsRuntime, RewardsRuntime};
+use crate::config::{Config, ConfigError, GoalsSetting, RewardsSetting};
 use crate::db::DbError;
 use crate::indexer::store::{self, ContractCheckError};
 use crate::indexer::Indexer;
@@ -33,6 +37,9 @@ use crate::modules::goals::chain::RpcChain;
 use crate::modules::goals::service::Runtime;
 use crate::modules::goals::trustless::HttpTwApi;
 use crate::modules::goals::worker;
+use crate::modules::rewards::acta::HttpActaApi;
+use crate::modules::rewards::chain::RpcRewardsChain;
+use crate::modules::rewards::service::Runtime as RewardsRuntimeOf;
 
 #[derive(Debug, Error)]
 enum StartupError {
@@ -99,7 +106,7 @@ async fn run() -> Result<(), StartupError> {
     );
     let indexer_task = tokio::spawn(indexer.run(shutdown_rx.clone()));
 
-    let state = AppState::with_goals(pool.clone(), goals_runtime(&config)?);
+    let state = AppState::with_runtimes(pool.clone(), goals_runtime(&config)?, rewards_runtime(&config)?);
     let goals_task = state
         .goals
         .enabled()
@@ -176,6 +183,52 @@ fn goals_runtime(config: &Config) -> Result<Option<GoalsRuntime>, StartupError> 
         dispute_resolver = %goals.dispute_resolver.address(),
         usdc = %runtime.usdc_token,
         "goals are on"
+    );
+    Ok(Some(runtime))
+}
+
+/// ACTA client, RPC and issuer key for supporter credentials, or `None`
+/// (logged) when they are off. Never logs a secret: only the issuer address.
+fn rewards_runtime(config: &Config) -> Result<Option<RewardsRuntime>, StartupError> {
+    let rewards = match &config.rewards {
+        RewardsSetting::Enabled(rewards) => rewards,
+        RewardsSetting::Disabled { reason, misconfigured } => {
+            if *misconfigured {
+                tracing::error!(%reason, "supporter credentials are OFF: fix the ACTA variables to enable them");
+            } else {
+                tracing::info!(%reason, "supporter credentials are off");
+            }
+            return Ok(None);
+        }
+    };
+    let acta = match HttpActaApi::new(&rewards.acta_api_url, &rewards.acta_api_key) {
+        Ok(acta) => acta,
+        Err(err) => {
+            tracing::error!(error = %err, "supporter credentials are OFF: could not build the ACTA client");
+            return Ok(None);
+        }
+    };
+    let chain = RpcRewardsChain::new(stellar_rpc_client::Client::new(&config.rpc_url)?);
+    let runtime = match RewardsRuntimeOf::new(
+        acta,
+        chain,
+        rewards.issuer.clone(),
+        rewards.issuer_did.clone(),
+        rewards.factory.clone(),
+        &config.network_passphrase,
+    ) {
+        Ok(runtime) => runtime,
+        Err(err) => {
+            tracing::error!(error = %err, "supporter credentials are OFF");
+            return Ok(None);
+        }
+    };
+    tracing::info!(
+        acta = %rewards.acta_api_url,
+        issuer = %rewards.issuer.address(),
+        issuer_did = %rewards.issuer_did,
+        factory = %rewards.factory,
+        "supporter credentials are on"
     );
     Ok(Some(runtime))
 }

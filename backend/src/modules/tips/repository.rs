@@ -24,6 +24,14 @@ pub trait TipRepository: Send + Sync {
         creator: &str,
         supporter: Option<&str>,
     ) -> impl Future<Output = Result<Totals, RepoError>> + Send;
+
+    /// Tips from `supporter` to `creator` of at least `min_amount` token units.
+    fn count_at_least(
+        &self,
+        creator: &str,
+        supporter: &str,
+        min_amount: i128,
+    ) -> impl Future<Output = Result<u32, RepoError>> + Send;
 }
 
 #[derive(Debug, Clone)]
@@ -88,6 +96,27 @@ impl TipRepository for SqliteTipRepository {
             pairs.push((row.try_get::<String, _>("amount")?, row.try_get::<i64, _>("coffees")?));
         }
         aggregate(pairs)
+    }
+
+    async fn count_at_least(&self, creator: &str, supporter: &str, min_amount: i128) -> Result<u32, RepoError> {
+        // Amounts are i128 as text: compared here, not in SQL.
+        let amounts: Vec<String> = sqlx::query_scalar("SELECT amount FROM tips WHERE creator = ? AND supporter = ?")
+            .bind(creator)
+            .bind(supporter)
+            .fetch_all(&self.pool)
+            .await?;
+        let mut count = 0u32;
+        for amount in amounts {
+            let value: i128 = amount
+                .parse()
+                .map_err(|_| RepoError::Corrupt(format!("amount {amount:?} is not an i128")))?;
+            if value >= min_amount {
+                count = count
+                    .checked_add(1)
+                    .ok_or_else(|| RepoError::Corrupt("tip count overflows u32".into()))?;
+            }
+        }
+        Ok(count)
     }
 }
 
@@ -223,6 +252,17 @@ mod tests {
 
         let nobody = repo.totals("GOTHER", None).await.expect("totals");
         assert_eq!(nobody, Totals::default());
+    }
+
+    #[tokio::test]
+    async fn counts_tips_of_at_least_an_amount() {
+        let repo = seeded().await;
+        assert_eq!(repo.count_at_least(CREATOR, ALICE, 10_000_000).await.expect("count"), 2);
+        assert_eq!(repo.count_at_least(CREATOR, ALICE, 10_000_001).await.expect("count"), 1);
+        assert_eq!(repo.count_at_least(CREATOR, ALICE, 25_000_001).await.expect("count"), 0);
+        // Above i64::MAX: compared as i128, not as SQLite integers or text.
+        assert_eq!(repo.count_at_least(CREATOR, BOB, i128::from(i64::MAX)).await.expect("count"), 1);
+        assert_eq!(repo.count_at_least("GOTHER", ALICE, 1).await.expect("count"), 0);
     }
 
     #[test]

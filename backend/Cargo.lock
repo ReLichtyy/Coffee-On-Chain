@@ -339,6 +339,7 @@ dependencies = [
  "hyper",
  "hyper-rustls",
  "hyper-util",
+ "jsonrpsee-core",
  "ring",
  "rustls",
  "rustls-platform-verifier",

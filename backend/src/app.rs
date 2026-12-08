@@ -19,6 +19,10 @@ use crate::modules::goals::chain::RpcChain;
 use crate::modules::goals::repository::SqliteGoalRepository;
 use crate::modules::goals::service::{GoalService, Runtime};
 use crate::modules::goals::trustless::HttpTwApi;
+use crate::modules::rewards::acta::HttpActaApi;
+use crate::modules::rewards::chain::RpcRewardsChain;
+use crate::modules::rewards::repository::SqliteCredentialRepository;
+use crate::modules::rewards::service::{self as rewards_service, RewardsService};
 use crate::modules::tips::repository::SqliteTipRepository;
 use crate::modules::tips::service::TipService;
 use crate::modules::{creators, goals, rewards, tips};
@@ -29,6 +33,9 @@ pub type Creators = CreatorService<SqliteCreatorRepository, SqliteTipRepository>
 pub type Tips = TipService<SqliteTipRepository>;
 pub type Goals = GoalService<SqliteGoalRepository, SqliteCreatorRepository, HttpTwApi, RpcChain>;
 pub type GoalsRuntime = Runtime<HttpTwApi, RpcChain>;
+pub type Rewards =
+    RewardsService<SqliteCredentialRepository, SqliteCreatorRepository, SqliteTipRepository, HttpActaApi, RpcRewardsChain>;
+pub type RewardsRuntime = rewards_service::Runtime<HttpActaApi, RpcRewardsChain>;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -36,21 +43,29 @@ pub struct AppState {
     pub creators: Arc<Creators>,
     pub tips: Arc<Tips>,
     pub goals: Arc<Goals>,
+    pub rewards: Arc<Rewards>,
     /// Shared by the goal endpoints that prepare a transaction.
     pub prepare_limit: Arc<RateLimiter>,
     /// For the endpoint that takes a signed transaction back and sends it.
     pub submit_limit: Arc<RateLimiter>,
+    /// For claiming a supporter credential (ACTA writes and transactions).
+    pub claim_limit: Arc<RateLimiter>,
+    /// For reading exclusive content (a signature check, maybe an ACTA read).
+    pub exclusive_limit: Arc<RateLimiter>,
+    /// For reading where a wallet stands (maybe an RPC read).
+    pub supporter_read_limit: Arc<RateLimiter>,
 }
 
 impl AppState {
-    /// State with goals off (reads only).
+    /// State with goals and rewards off (reads only).
     #[cfg(test)]
     pub fn new(pool: SqlitePool) -> Self {
-        Self::with_goals(pool, None)
+        Self::with_runtimes(pool, None, None)
     }
 
-    /// `goals`: `None` when goals are off (see `config::GoalsSetting`).
-    pub fn with_goals(pool: SqlitePool, goals: Option<GoalsRuntime>) -> Self {
+    /// `goals` and `rewards`: `None` when off (see `config::GoalsSetting`
+    /// and `config::RewardsSetting`).
+    pub fn with_runtimes(pool: SqlitePool, goals: Option<GoalsRuntime>, rewards: Option<RewardsRuntime>) -> Self {
         let tips = TipService::new(SqliteTipRepository::new(pool.clone()));
         let creators = CreatorService::new(SqliteCreatorRepository::new(pool.clone()), tips.clone());
         let goals = GoalService::new(
@@ -58,21 +73,31 @@ impl AppState {
             SqliteCreatorRepository::new(pool.clone()),
             goals,
         );
+        let rewards = RewardsService::new(
+            SqliteCredentialRepository::new(pool.clone()),
+            SqliteCreatorRepository::new(pool.clone()),
+            SqliteTipRepository::new(pool.clone()),
+            rewards,
+        );
         Self {
             pool,
             creators: Arc::new(creators),
             tips: Arc::new(tips),
             goals: Arc::new(goals),
+            rewards: Arc::new(rewards),
             prepare_limit: Arc::new(RateLimiter::new(goals::routes::PREPARE_LIMIT_PER_MINUTE, 60)),
             submit_limit: Arc::new(RateLimiter::new(goals::routes::SUBMIT_LIMIT_PER_MINUTE, 60)),
+            claim_limit: Arc::new(RateLimiter::new(rewards::routes::CLAIM_LIMIT_PER_MINUTE, 60)),
+            exclusive_limit: Arc::new(RateLimiter::new(rewards::routes::EXCLUSIVE_LIMIT_PER_MINUTE, 60)),
+            supporter_read_limit: Arc::new(RateLimiter::new(rewards::routes::SUPPORTER_READ_LIMIT_PER_MINUTE, 60)),
         }
     }
 }
 
 pub fn router(state: AppState, allowed_origins: Vec<HeaderValue>) -> Router {
-    // GET for reads; PUT for the off-chain profile, which carries the owner's
-    // signature; POST for goals, which prepare transactions and take them
-    // back signed by the wallet.
+    // GET for reads; PUT for the off-chain profile and rewards, which carry
+    // the owner's signature; POST for goals (prepare transactions and take
+    // them back signed), supporter claims and signed exclusive reads.
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::list(allowed_origins))
         .allow_methods([Method::GET, Method::PUT, Method::POST])
@@ -83,7 +108,7 @@ pub fn router(state: AppState, allowed_origins: Vec<HeaderValue>) -> Router {
         .merge(creators::routes::router())
         .merge(tips::routes::router())
         .merge(goals::routes::router())
-        .merge(rewards::router())
+        .merge(rewards::routes::router())
         .with_state(state)
         .layer(cors)
         .layer(TraceLayer::new_for_http())
@@ -169,7 +194,9 @@ mod tests {
                 "total": "0",
                 "displayName": null,
                 "bio": null,
-                "avatarUrl": null
+                "avatarUrl": null,
+                "supporterThreshold": 3,
+                "hasExclusive": false
             })
         );
     }
@@ -577,6 +604,166 @@ mod tests {
         let (status, body) = post_json(app().await, "/api/goal-transactions/abc", &serde_json::json!({ "xdr": "x" })).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(body["error"], "invalid_transaction");
+    }
+
+    // ------------------------------------------------------------ rewards
+
+    use crate::modules::creators::rewards::{signed_message as rewards_message, Rewards};
+    use crate::modules::rewards::model::access_message;
+
+    impl TestWallet {
+        /// Signs like a Cavos account: ed25519 over the prefixed bytes.
+        fn sign_cavos(&self, message: &str) -> String {
+            BASE64.encode(self.key.sign(&crate::stellar::cavos_message_bytes(message)).as_ref())
+        }
+    }
+
+    async fn put_rewards(app: Router, owner: &TestWallet, rewards: &Rewards) -> (StatusCode, serde_json::Value) {
+        let ts = now();
+        let body = serde_json::json!({
+            "threshold": rewards.threshold,
+            "exclusiveText": rewards.exclusive_text,
+            "exclusiveUrl": rewards.exclusive_url,
+            "ts": ts,
+            "signature": owner.sign(&rewards_message("ana", rewards, ts)),
+        });
+        let request = Request::put("/api/creators/ana/rewards")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .expect("request");
+        let response = app.oneshot(request).await.expect("response");
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), 64 * 1024).await.expect("body");
+        (status, serde_json::from_slice(&bytes).expect("json"))
+    }
+
+    fn vip() -> Rewards {
+        Rewards {
+            threshold: 5,
+            exclusive_text: Some("Gracias".into()),
+            exclusive_url: Some("https://x.example/vip".into()),
+        }
+    }
+
+    #[tokio::test]
+    async fn owner_saves_rewards_and_the_creator_json_never_shows_the_content() {
+        let owner = TestWallet::new(1);
+        let app = app_with_owner(&owner.address).await;
+        let (status, body) = put_rewards(app.clone(), &owner, &vip()).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body, serde_json::json!({ "supporterThreshold": 5, "hasExclusive": true }));
+
+        let (_, creator) = get_json(app.clone(), "/api/creators/ana").await;
+        assert_eq!((creator["supporterThreshold"].clone(), creator["hasExclusive"].clone()), (5.into(), true.into()));
+        let text = creator.to_string();
+        assert!(!text.contains("Gracias") && !text.contains("x.example"), "{text}");
+
+        let (status, body) = put_rewards(app, &TestWallet::new(2), &vip()).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(body["error"], "invalid_signature");
+    }
+
+    #[tokio::test]
+    async fn supporter_routes_with_rewards_off() {
+        let owner = TestWallet::new(1);
+        let fan = TestWallet::new(5);
+        let app = app_with_owner(&owner.address).await;
+
+        let (status, body) = get_json(app.clone(), &format!("/api/creators/ana/supporter?wallet={}", fan.address)).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body, serde_json::json!({ "threshold": 3, "tips": 0, "eligible": false, "credential": null }));
+        for uri in ["/api/creators/ana/supporter", "/api/creators/ana/supporter?wallet=nope"] {
+            let (status, body) = get_json(app.clone(), uri).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST, "{uri}");
+            assert_eq!(body["error"], "invalid_wallet", "{uri}");
+        }
+
+        // Config missing: claiming is a typed 503.
+        let (status, body) = post_json(app.clone(), "/api/creators/ana/supporter", &serde_json::json!({ "wallet": fan.address })).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["error"], "rewards_unavailable");
+        let (status, body) = post_json(app.clone(), "/api/creators/ana/supporter", &serde_json::json!({ "wallet": "nope" })).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["error"], "invalid_wallet");
+        let (status, body) = post_json(app, "/api/creators/nobody/supporter", &serde_json::json!({ "wallet": fan.address })).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body["error"], "creator_not_found");
+    }
+
+    #[tokio::test]
+    async fn claims_are_rate_limited_per_client() {
+        let app = app().await;
+        let fan = TestWallet::new(5);
+        let body = serde_json::json!({ "wallet": fan.address });
+        for _ in 0..rewards::routes::CLAIM_LIMIT_PER_MINUTE {
+            let response = app.clone().oneshot(post_from("/api/creators/ana/supporter", [203, 0, 113, 7], &body)).await.expect("response");
+            assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        }
+        let response = app.clone().oneshot(post_from("/api/creators/ana/supporter", [203, 0, 113, 7], &body)).await.expect("response");
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        let response = app.oneshot(post_from("/api/creators/ana/supporter", [198, 51, 100, 1], &body)).await.expect("response");
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[tokio::test]
+    async fn supporter_reads_are_rate_limited_per_client() {
+        let app = app().await;
+        let fan = TestWallet::new(5);
+        let uri = format!("/api/creators/ana/supporter?wallet={}", fan.address);
+        let get_from = |ip: [u8; 4]| {
+            Request::get(uri.as_str())
+                .extension(axum::extract::ConnectInfo(std::net::SocketAddr::from((ip, 4000))))
+                .body(Body::empty())
+                .expect("request")
+        };
+        for _ in 0..rewards::routes::SUPPORTER_READ_LIMIT_PER_MINUTE {
+            let response = app.clone().oneshot(get_from([203, 0, 113, 7])).await.expect("response");
+            assert_eq!(response.status(), StatusCode::OK);
+        }
+        let response = app.clone().oneshot(get_from([203, 0, 113, 7])).await.expect("response");
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert!(response.headers().contains_key(header::RETRY_AFTER));
+        let response = app.oneshot(get_from([198, 51, 100, 1])).await.expect("response");
+        assert_eq!(response.status(), StatusCode::OK, "other clients are not affected");
+    }
+
+    #[tokio::test]
+    async fn exclusive_content_is_the_owners_and_never_cached() {
+        let owner = TestWallet::new(1);
+        let fan = TestWallet::new(5);
+        let app = app_with_owner(&owner.address).await;
+        let (status, _) = put_rewards(app.clone(), &owner, &vip()).await;
+        assert_eq!(status, StatusCode::OK);
+
+        let ts = now();
+        let request = |wallet: &TestWallet, scheme: &str, signature: String| {
+            Request::post("/api/creators/ana/exclusive")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    serde_json::json!({ "wallet": wallet.address, "ts": ts, "scheme": scheme, "signature": signature }).to_string(),
+                ))
+                .expect("request")
+        };
+        let message = |wallet: &TestWallet| access_message("ana", &wallet.address, ts);
+
+        for (scheme, signature) in [("sep53", owner.sign(&message(&owner))), ("cavos", owner.sign_cavos(&message(&owner)))] {
+            let response = app.clone().oneshot(request(&owner, scheme, signature)).await.expect("response");
+            assert_eq!(response.status(), StatusCode::OK, "{scheme}");
+            assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+            let bytes = to_bytes(response.into_body(), 64 * 1024).await.expect("body");
+            let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+            assert_eq!(body, serde_json::json!({ "text": "Gracias", "url": "https://x.example/vip" }));
+        }
+
+        let response = app.clone().oneshot(request(&fan, "sep53", fan.sign(&message(&fan)))).await.expect("response");
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let bytes = to_bytes(response.into_body(), 64 * 1024).await.expect("body");
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["error"], "no_credential");
+
+        // The owner's address with a signature from someone else.
+        let response = app.oneshot(request(&owner, "sep53", fan.sign(&message(&owner)))).await.expect("response");
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
 
     #[tokio::test]

@@ -8,7 +8,7 @@ Estado: **MVP del hackathon en construcción**. Hoy existen:
 - El frontend (`/`, `/crear`, `/:usuario`), que firma con Stellar Wallets Kit o propina con Cavos, y lee del backend. Todavía sin publicar.
 - El backend (`backend/`): indexador y API de lectura escritos, todavía sin compilar ni probar.
 
-Cavos está integrado solo para propinar ([0008](decisiones/0008-cavos-kit-para-propinas.md)). Trustless Work tiene el backend listo (módulo `goals`, [0011](decisiones/0011-metas-trustless-work.md)) y le falta el frontend. ACTA todavía no. Lo marcado como _pendiente_ no está decidido; cuando se decida, va como un registro nuevo en [decisiones/](decisiones/README.md) y se actualiza acá.
+Cavos está integrado solo para propinar ([0008](decisiones/0008-cavos-kit-para-propinas.md)). Trustless Work tiene el backend listo (módulo `goals`, [0011](decisiones/0011-metas-trustless-work.md)). ACTA tiene backend (módulo `rewards`) y frontend ([0012](decisiones/0012-credencial-supporter-acta.md)). Lo marcado como _pendiente_ no está decidido; cuando se decida, va como un registro nuevo en [decisiones/](decisiones/README.md) y se actualiza acá.
 
 ## Topología
 
@@ -42,7 +42,7 @@ Cavos está integrado solo para propinar ([0008](decisiones/0008-cavos-kit-para-
                                   al aprobar el hito
 ```
 
-Quién firma ([0007](decisiones/0007-backend-monolito-rust.md)): lo que hace una persona (registrarse, propinar, aportar a una meta) lo firma su wallet en el navegador; el backend nunca firma por un usuario. Las acciones de plataforma las firma el backend con claves que viven solo en sus secretos: aprobar y liberar una meta, abrir su disputa (`PLATFORM_SECRET`) y resolverla devolviendo los aportes (`DISPUTE_RESOLVER_SECRET`), ver [0011](decisiones/0011-metas-trustless-work.md). Emitir la credencial de ACTA todavía no está integrado.
+Quién firma ([0007](decisiones/0007-backend-monolito-rust.md)): lo que hace una persona (registrarse, propinar, aportar a una meta) lo firma su wallet en el navegador; el backend nunca firma por un usuario. Las acciones de plataforma las firma el backend con claves que viven solo en sus secretos: aprobar y liberar una meta, abrir su disputa (`PLATFORM_SECRET`) y resolverla devolviendo los aportes (`DISPUTE_RESOLVER_SECRET`), ver [0011](decisiones/0011-metas-trustless-work.md). Emitir la credencial de ACTA también es una acción de plataforma: la firma el backend con su cuenta emisora (`ACTA_ISSUER_SECRET`), aparte de las de metas ([0012](decisiones/0012-credencial-supporter-acta.md)).
 
 ## Los cuatro flujos
 
@@ -60,7 +60,12 @@ El camino principal para quien no tiene wallet de Stellar: entra con email (cód
 
 ### 3. ACTA: credencial de supporter
 
-Al juntar X cafecitos con un creador, quien apoya recibe una credencial verificable. El contenido exclusivo del creador se muestra solo si la wallet tiene esa credencial. Reemplaza el "token de acceso" que proponía `idea.md`. Emitir la credencial es una acción de plataforma: la pide y la firma el backend (módulo `rewards`, todavía vacío), con la API key de ACTA guardada solo ahí.
+Al darle a un creador las propinas que pide (su umbral, 3 por defecto), quien apoya reclama una credencial verificable "Supporter". Reemplaza el "token de acceso" que proponía `idea.md`. Detalle en [0012](decisiones/0012-credencial-supporter-acta.md):
+
+- El creador guarda umbral, texto y link exclusivos con una firma SEP-53 (`PUT /api/creators/{handle}/rewards`, tabla `creator_rewards`). Off-chain; la lectura pública solo dice el umbral y si hay contenido.
+- Reclamar (`POST /api/creators/{handle}/supporter`): el backend (módulo `rewards`) cuenta las propinas indexadas de esa wallet y, si llega, pide a ACTA el deploy patrocinado de la bóveda de la wallet (si falta) y la emisión. Revisa cada transacción campo por campo, la firma con la cuenta emisora y la envía por su RPC. El supporter no firma nada. La API key de ACTA y la clave emisora viven solo en el backend.
+- La base (`supporter_credentials`) dice quién tiene la credencial: cuenta solo la emisión que el backend vio llegar. ACTA se consulta solo para respetar una revocación del titular.
+- Ver el contenido (`POST /api/creators/{handle}/exclusive`): la wallet firma un mensaje (SEP-53, o `signMessage` de Cavos) y el backend lo entrega si tiene la credencial o es el dueño del creador.
 
 ### 4. Trustless Work: metas con garantía
 
@@ -81,7 +86,9 @@ Regla completa en [0003](decisiones/0003-que-es-publico-y-que-no.md). Resumen:
 | Mensaje público | On-chain (evento), permanente |
 | Nombre, foto (URL), bio | Off-chain, en el backend (tabla `profiles`); solo el dueño lo edita, con una firma de su wallet ([0010](decisiones/0010-perfil-off-chain.md)) |
 | Email | Off-chain, en el backend |
-| Mensaje privado, contenido exclusivo | Off-chain, en el backend |
+| Mensaje privado | Off-chain, en el backend |
+| Contenido exclusivo (texto y link) | Off-chain, en el backend (tabla `creator_rewards`); solo con la credencial o siendo el dueño ([0012](decisiones/0012-credencial-supporter-acta.md)) |
+| Credencial Supporter | On-chain en la bóveda ACTA del supporter, cifrada: DID de la wallet, wallet del creador, handle y umbral. Quién la tiene, según la base del backend |
 
 ## Costuras que se rompen en silencio
 
@@ -97,7 +104,9 @@ Cosas que un lado asume del otro sin que nada lo verifique. Si tocás una, revis
 - **Quién firma el XDR de Trustless Work.** Crear la meta, aportar y marcarla cumplida llegan como XDR sin firmar que firma la wallet de la persona y vuelve a `POST /api/goal-transactions/{id}`. Está sin confirmar que la wallet embebida de Cavos pueda firmar XDR de terceros, así que las metas se firman con Freighter ([0011](decisiones/0011-metas-trustless-work.md)).
 - **Saldo del escrow frente a los aportes registrados.** Devolver los aportes exige que la distribución sume el saldo exacto del escrow. Si alguien manda su XDR firmado directo a la red, sin pasar por el backend, el aporte no queda registrado y la devolución falla (la meta queda en `refunding` con el error en el log).
 - **USDC del escrow.** El emisor que el backend manda a Trustless Work (`USDC_ISSUER` en `backend/src/config.rs`) tiene que ser el mismo con el que pagan las wallets (`USDC_ISSUER` en `frontend/src/config.ts`).
-- **Umbral de la credencial.** "X cafecitos" se cuenta desde los eventos del contrato; el módulo `rewards` del backend (que emite la credencial de ACTA) y el muro tienen que contar igual (mismo creador, mismo activo, misma red).
+- **Umbral de la credencial.** Cuenta propinas (eventos `tip` indexados de esa wallet a ese creador), no cafés ni monto. El frontend muestra el progreso con lo que devuelve `GET /api/creators/{handle}/supporter`; no lo recalcula.
+- **Mensajes firmados de recompensas y de acceso.** `rewardsMessage` y `exclusiveMessage` en `frontend/src/services/supporter.ts` contra `signed_message` en `backend/src/modules/creators/rewards.rs` y `access_message` en `backend/src/modules/rewards/model.rs`. El prefijo de Cavos (`cavos_message_bytes` en `backend/src/stellar.rs`) copia `@cavos/kit` 0.7.0: si Cavos lo cambia, las firmas Cavos fallan con `invalid_signature`.
+- **Contratos de ACTA.** El backend fija la factory (`ACTA_FACTORY_ID`), los nombres y argumentos de `deploy_sponsored` e `issue`, la derivación de la bóveda (keccak256) y el tope de la comisión (5 XLM) en `backend/src/modules/rewards/`. Si ACTA cambia algo de eso, la emisión falla cerrada (502 `acta_error`) hasta actualizarlo.
 
 ## Dónde está desplegado
 

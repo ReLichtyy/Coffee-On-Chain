@@ -1,5 +1,5 @@
 //! Helpers for Stellar identifiers (addresses, RPC event ids and cursors) and
-//! SEP-53 signed messages.
+//! signed messages (SEP-53 and Cavos).
 
 use std::str::FromStr;
 
@@ -46,6 +46,30 @@ pub fn verify_signed_message(address: &str, message: &str, signature: &[u8; 64])
     };
     UnparsedPublicKey::new(&ED25519, key)
         .verify(&sep53_hash(message), signature)
+        .is_ok()
+}
+
+/// Prefix Cavos puts before a signed message (`signMessage` of `@cavos/kit`
+/// 0.7.0, `src/signing.ts`): `"Cavos Signed Message:\n" + <length> + "\n"`,
+/// where the length is the message's UTF-8 byte count in decimal.
+const CAVOS_PREFIX: &str = "Cavos Signed Message:\n";
+
+/// The bytes a Cavos account signs for `message`. Unlike SEP-53 they are
+/// signed as they are, not hashed first.
+pub fn cavos_message_bytes(message: &str) -> Vec<u8> {
+    format!("{CAVOS_PREFIX}{}\n{message}", message.len()).into_bytes()
+}
+
+/// Whether `signature` is a Cavos signature of `message` by the account
+/// `address`. A Cavos Stellar account is a `G...` account whose master key is
+/// the control key that signs (`@cavos/kit` 0.7.0), so the account's own key
+/// verifies it.
+pub fn verify_cavos_message(address: &str, message: &str, signature: &[u8; 64]) -> bool {
+    let Some(key) = account_public_key(address) else {
+        return false;
+    };
+    UnparsedPublicKey::new(&ED25519, key)
+        .verify(&cavos_message_bytes(message), signature)
         .is_ok()
 }
 
@@ -165,6 +189,34 @@ mod tests {
             "Hello, World!",
             &signature
         ));
+    }
+
+    // Generated with `Keypair.fromRawEd25519Seed(32 bytes of 7)` of
+    // @stellar/stellar-sdk 16.4.1, signing SHA256(SEP-53 prefix + message)
+    // and the Cavos prefixed bytes (`prefixedMessageBytes` of @cavos/kit 0.7.0).
+    const VECTOR_ADDRESS: &str = "GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57";
+    const VECTOR_MESSAGE: &str = "CoffeeOnChain exclusive access\nhandle:ana\nwallet:GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57\nts:1765000000";
+    const VECTOR_SEP53: &str = "vrOgNIPehr3TcKgnll5/OoGmj+EaQrjXEzDH+Rum8coWWNPV2kXXyR+HfMnSDLGwkMCxjyfrN+wa/QplfHcDBA==";
+    const VECTOR_CAVOS: &str = "RQFW+kJt8IFJUc2+axUaj+GRa58taIEn0yXy/uk/jHDHpfW9Go+vcb/vUerOndY7jBI51CnL48dG82sA4+WnCA==";
+    /// Non-ASCII: the length in the Cavos prefix counts bytes, not characters.
+    const VECTOR_CAVOS_UNICODE: &str = "Q0mcaA6aIXskLNQWdDvRz2uczHwm2CNgPR6u2NoTyzNWS+jA2ZHj/Lj/uTovmZaCxI1lOIu13v+LYzDqvkJcDQ==";
+
+    #[test]
+    fn verifies_generated_sep53_and_cavos_vectors() {
+        let sep53 = decode_signature(VECTOR_SEP53).expect("sep53 signature");
+        let cavos = decode_signature(VECTOR_CAVOS).expect("cavos signature");
+        assert!(verify_signed_message(VECTOR_ADDRESS, VECTOR_MESSAGE, &sep53));
+        assert!(verify_cavos_message(VECTOR_ADDRESS, VECTOR_MESSAGE, &cavos));
+        // Each scheme's signature only verifies under its own scheme.
+        assert!(!verify_cavos_message(VECTOR_ADDRESS, VECTOR_MESSAGE, &sep53));
+        assert!(!verify_signed_message(VECTOR_ADDRESS, VECTOR_MESSAGE, &cavos));
+        // Another message, or another account.
+        assert!(!verify_cavos_message(VECTOR_ADDRESS, "CoffeeOnChain exclusive access", &cavos));
+        assert!(!verify_cavos_message(SEP53_ADDRESS, VECTOR_MESSAGE, &cavos));
+
+        let unicode = decode_signature(VECTOR_CAVOS_UNICODE).expect("cavos signature");
+        assert_eq!(cavos_message_bytes("café ☕"), "Cavos Signed Message:\n9\ncafé ☕".as_bytes());
+        assert!(verify_cavos_message(VECTOR_ADDRESS, "café ☕", &unicode));
     }
 
     #[test]

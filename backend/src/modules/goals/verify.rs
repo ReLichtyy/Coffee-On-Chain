@@ -14,10 +14,13 @@
 
 use std::collections::BTreeMap;
 
-use stellar_xdr::{InvokeContractArgs, ScVal, SorobanAuthorizedFunction, SorobanCredentials, TransactionEnvelope};
+use stellar_xdr::{InvokeContractArgs, ScVal, TransactionEnvelope};
 
 use super::escrow::{mismatches, EscrowState, ExpectedEscrow};
-use crate::stellar_tx::{address_value, fee, i128_value, invocation, source_account, text_value, time_bounds, u32_value};
+use crate::stellar_tx::{
+    address_value, fee, i128_value, invocation, source_auth_subcalls, source_account, text_value, time_bounds, u32_value,
+    Invocation,
+};
 
 /// Highest fee a platform transaction may offer: 10 XLM. A Soroban call to
 /// the escrow costs well under 1 XLM; anything above this would only drain
@@ -104,7 +107,7 @@ pub fn check_platform_tx(
         return Err(format!("it calls {function} instead of {}", call.function()));
     }
     check_args(target.args.as_slice(), signer, call)?;
-    check_auth(&invocation, target)
+    check_auth(&invocation)
 }
 
 fn check_args(args: &[ScVal], signer: &str, call: &PlatformCall<'_>) -> Result<(), String> {
@@ -150,23 +153,12 @@ fn same_distributions(value: &ScVal, expected: &[(String, i128)]) -> bool {
 
 /// At most one authorization entry, from the source account, for exactly
 /// the call the operation makes and nothing below it.
-fn check_auth(invocation: &crate::stellar_tx::Invocation<'_>, call: &InvokeContractArgs) -> Result<(), String> {
-    if invocation.auth.len() > 1 {
-        return Err(format!("it carries {} authorizations, expected at most 1", invocation.auth.len()));
+fn check_auth(invocation: &Invocation<'_>) -> Result<(), String> {
+    if source_auth_subcalls(invocation)?.is_empty() {
+        Ok(())
+    } else {
+        Err("its authorization also covers other calls".into())
     }
-    for entry in invocation.auth {
-        if !matches!(entry.credentials, SorobanCredentials::SourceAccount) {
-            return Err("it carries an authorization for another address".into());
-        }
-        let root = &entry.root_invocation;
-        if !matches!(&root.function, SorobanAuthorizedFunction::ContractFn(args) if args == call) {
-            return Err("its authorization is for a different call".into());
-        }
-        if !root.sub_invocations.is_empty() {
-            return Err("its authorization also covers other calls".into());
-        }
-    }
-    Ok(())
 }
 
 // ------------------------------------------------------------- wallets
@@ -263,7 +255,8 @@ fn wallet_call<'a>(envelope: &'a TransactionEnvelope, escrow: &str, function: &s
 #[cfg(test)]
 mod tests {
     use stellar_xdr::{
-        Preconditions, SorobanAuthorizationEntry, SorobanAuthorizedInvocation, TimeBounds, TimePoint, VecM,
+        Preconditions, SorobanAuthorizationEntry, SorobanAuthorizedFunction, SorobanAuthorizedInvocation,
+        SorobanCredentials, TimeBounds, TimePoint, VecM,
     };
 
     use super::*;

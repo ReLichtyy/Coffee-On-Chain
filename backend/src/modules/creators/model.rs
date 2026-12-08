@@ -6,6 +6,7 @@
 use serde::Serialize;
 
 use super::profile::Profile;
+use super::rewards::Rewards;
 use crate::modules::tips::model::Totals;
 
 /// A decoded `register` event, ready to store.
@@ -31,7 +32,9 @@ pub struct CreatorRecord {
 
 /// Mirrors `Creator` in the contract bindings:
 /// `{ owner, handle, price, tips, coffees, total }`, plus the off-chain
-/// profile (`displayName`, `bio`, `avatarUrl`), each `null` when empty.
+/// profile (`displayName`, `bio`, `avatarUrl`), each `null` when empty, and
+/// what the supporter credential asks for (`supporterThreshold`) and whether
+/// it unlocks anything (`hasExclusive`). Never the exclusive content itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreatorView {
@@ -47,12 +50,15 @@ pub struct CreatorView {
     pub display_name: Option<String>,
     pub bio: Option<String>,
     pub avatar_url: Option<String>,
+    pub supporter_threshold: u32,
+    pub has_exclusive: bool,
 }
 
 impl CreatorView {
-    /// `profile` is `None` when the creator never saved one.
-    pub fn new(record: CreatorRecord, totals: Totals, profile: Option<Profile>) -> Self {
+    /// `profile` and `rewards` are `None` when the creator never saved them.
+    pub fn new(record: CreatorRecord, totals: Totals, profile: Option<Profile>, rewards: Option<Rewards>) -> Self {
         let profile = profile.unwrap_or_default();
+        let rewards = rewards.unwrap_or_default().summary();
         Self {
             owner: record.owner,
             handle: record.handle,
@@ -63,6 +69,8 @@ impl CreatorView {
             display_name: profile.display_name,
             bio: profile.bio,
             avatar_url: profile.avatar_url,
+            supporter_threshold: rewards.supporter_threshold,
+            has_exclusive: rewards.has_exclusive,
         }
     }
 }

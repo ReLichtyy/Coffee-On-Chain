@@ -29,6 +29,7 @@ Qué merece un registro: elegir una librería o un servicio, la forma de los dat
 | [0009](0009-hosting-fly-vercel.md) | Backend en Fly.io (una máquina, SQLite en volumen) y frontend en Vercel desde GitHub; CORS por `ALLOWED_ORIGIN` | Aceptada (2026-12-07) |
 | [0010](0010-perfil-off-chain.md) | Perfil del creador (nombre, bio, foto por URL) en el SQLite del backend; solo el dueño lo edita, con una firma SEP-53 de su wallet | Aceptada (2026-12-07) |
 | [0011](0011-metas-trustless-work.md) | Metas con escrow single-release de Trustless Work: el creador crea y marca cumplida con Freighter; el backend aprueba y libera, o abre la disputa y devuelve a cada aportante | Aceptada (2026-12-08) |
+| [0012](0012-credencial-supporter-acta.md) | Credencial "Supporter" de ACTA: umbral de propinas por creador; la emite la plataforma desde el backend, revisando cada transacción antes de firmar; la base es la fuente de verdad; desbloquea texto y link exclusivos off-chain | Aceptada (2026-12-08) |
 
 Todas se tomaron el 2026-12-05 salvo que el archivo diga otra cosa.
 

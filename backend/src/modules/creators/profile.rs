@@ -52,9 +52,9 @@ impl ProfileUpdate {
     pub fn profile(&self) -> Result<Profile, ApiError> {
         let display_name = normalize(self.display_name.as_deref());
         if let Some(name) = &display_name {
-            check_len("displayName", name, DISPLAY_NAME_MAX)?;
-            check_single_line("displayName", name)?;
-            check_no_format_chars("displayName", name)?;
+            check_len("displayName", name, DISPLAY_NAME_MAX).map_err(invalid)?;
+            check_single_line("displayName", name).map_err(invalid)?;
+            check_no_format_chars("displayName", name).map_err(invalid)?;
             // The page shows the name where the `@handle` used to be: a name
             // that looks like a handle could pass for another creator's page.
             if name.starts_with(['@', '\u{FF20}', '\u{FE6B}']) {
@@ -64,18 +64,14 @@ impl ProfileUpdate {
 
         let bio = normalize(self.bio.as_deref());
         if let Some(bio) = &bio {
-            check_len("bio", bio, BIO_MAX)?;
-            // Line breaks are fine in a bio; other control characters are not.
-            if bio.chars().any(|c| c.is_control() && c != '\n') {
-                return Err(invalid("bio has control characters (only line breaks are allowed)"));
-            }
-            check_no_format_chars("bio", bio)?;
+            check_len("bio", bio, BIO_MAX).map_err(invalid)?;
+            check_multiline_text("bio", bio).map_err(invalid)?;
         }
 
         let avatar_url = normalize(self.avatar_url.as_deref());
         if let Some(url) = &avatar_url {
-            check_len("avatarUrl", url, AVATAR_URL_MAX)?;
-            check_avatar_url(url)?;
+            check_len("avatarUrl", url, AVATAR_URL_MAX).map_err(invalid)?;
+            check_https_url("avatarUrl", url).map_err(invalid)?;
         }
 
         Ok(Profile {
@@ -121,7 +117,9 @@ pub fn check_fresh(timestamp: i64, now: i64) -> Result<(), ApiError> {
     Ok(())
 }
 
-fn normalize(value: Option<&str>) -> Option<String> {
+/// Trims `value` and turns blank into `None`. Signed messages are built from
+/// the normalized fields (profile and rewards alike).
+pub(super) fn normalize(value: Option<&str>) -> Option<String> {
     value.map(str::trim).filter(|v| !v.is_empty()).map(str::to_string)
 }
 
@@ -129,30 +127,40 @@ fn invalid(message: impl Into<String>) -> ApiError {
     ApiError::InvalidProfile(message.into())
 }
 
-fn check_len(field: &str, value: &str, max: usize) -> Result<(), ApiError> {
+// The checks below return the problem as text; each caller wraps it in its
+// own error (`invalid_profile`, `invalid_rewards`).
+
+/// At most `max` characters (not bytes).
+pub(super) fn check_len(field: &str, value: &str, max: usize) -> Result<(), String> {
     let len = value.chars().count();
     if len > max {
-        return Err(invalid(format!("{field} has {len} characters (at most {max})")));
+        return Err(format!("{field} has {len} characters (at most {max})"));
     }
     Ok(())
 }
 
-fn check_single_line(field: &str, value: &str) -> Result<(), ApiError> {
+fn check_single_line(field: &str, value: &str) -> Result<(), String> {
     if value.chars().any(char::is_control) {
-        return Err(invalid(format!("{field} has line breaks or control characters")));
+        return Err(format!("{field} has line breaks or control characters"));
     }
     Ok(())
+}
+
+/// Text that may span lines: line breaks are fine; other control characters
+/// and invisible formatting characters are not.
+pub(super) fn check_multiline_text(field: &str, value: &str) -> Result<(), String> {
+    if value.chars().any(|c| c.is_control() && c != '\n') {
+        return Err(format!("{field} has control characters (only line breaks are allowed)"));
+    }
+    check_no_format_chars(field, value)
 }
 
 /// Rejects invisible formatting characters (Unicode category Cf: zero-width
 /// spaces and joiners, bidi overrides such as U+202E, BOM, ...). They let a
 /// name render as something other than what it contains.
-fn check_no_format_chars(field: &str, value: &str) -> Result<(), ApiError> {
+fn check_no_format_chars(field: &str, value: &str) -> Result<(), String> {
     if let Some(c) = value.chars().find(|&c| is_format_char(c)) {
-        return Err(invalid(format!(
-            "{field} has an invisible formatting character (U+{:04X})",
-            u32::from(c)
-        )));
+        return Err(format!("{field} has an invisible formatting character (U+{:04X})", u32::from(c)));
     }
     Ok(())
 }
@@ -186,15 +194,16 @@ pub(crate) fn is_format_char(c: char) -> bool {
     )
 }
 
-fn check_avatar_url(url: &str) -> Result<(), ApiError> {
+/// An `https://` URL with a host and no spaces or control characters.
+pub(super) fn check_https_url(field: &str, url: &str) -> Result<(), String> {
     let Some(rest) = url.strip_prefix("https://") else {
-        return Err(invalid("avatarUrl must start with https://"));
+        return Err(format!("{field} must start with https://"));
     };
     if rest.is_empty() || rest.starts_with('/') {
-        return Err(invalid("avatarUrl has no host"));
+        return Err(format!("{field} has no host"));
     }
     if url.chars().any(|c| c.is_whitespace() || c.is_control()) {
-        return Err(invalid("avatarUrl has spaces or control characters"));
+        return Err(format!("{field} has spaces or control characters"));
     }
     Ok(())
 }

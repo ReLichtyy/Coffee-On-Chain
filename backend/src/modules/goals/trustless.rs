@@ -12,25 +12,15 @@
 use std::future::Future;
 use std::time::Duration;
 
-use http_body_util::{BodyExt, Full, Limited};
-use hyper::body::Bytes;
-use hyper::header::{HeaderValue, ACCEPT, CONTENT_TYPE};
-use hyper::{Method, Request};
-use hyper_rustls::HttpsConnector;
-use hyper_util::client::legacy::connect::HttpConnector;
-use hyper_util::client::legacy::Client;
-use hyper_util::rt::TokioExecutor;
-use rustls_platform_verifier::ConfigVerifierExt;
 use serde_json::{json, Value};
 use thiserror::Error;
 
 use super::model::usdc_number;
 use crate::config::Secret;
+use crate::http_json::JsonHttpClient;
 
 /// `/helper/send-transaction` waits for the network, so allow for a few ledgers.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(45);
-/// Largest response body read (escrow JSON plus an XDR is a few KB).
-const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
 /// Longest error message kept from a Trustless Work response.
 const MAX_MESSAGE_CHARS: usize = 300;
 /// Single-release escrows of goals have one milestone, index 0.
@@ -57,58 +47,20 @@ pub trait TwApi: Send + Sync {
 
 /// HTTPS client of the real API.
 pub struct HttpTwApi {
-    base_url: String,
-    api_key: HeaderValue,
-    client: Client<HttpsConnector<HttpConnector>, Full<Bytes>>,
+    http: JsonHttpClient,
 }
 
 impl HttpTwApi {
     /// `base_url` without a trailing slash, e.g. `https://dev.api.trustlesswork.com`.
     pub fn new(base_url: &str, api_key: &Secret) -> Result<Self, TwError> {
-        let mut api_key = HeaderValue::from_str(api_key.expose())
-            .map_err(|_| TwError::Transport("TW_API_KEY is not a valid header value".into()))?;
-        api_key.set_sensitive(true);
-        let https = hyper_rustls::HttpsConnectorBuilder::new()
-            .with_tls_config(rustls::ClientConfig::with_platform_verifier())
-            .https_only()
-            .enable_http1()
-            .build();
-        Ok(Self {
-            base_url: base_url.trim_end_matches('/').to_string(),
-            api_key,
-            client: Client::builder(TokioExecutor::new()).build(https),
-        })
-    }
-
-    async fn send(&self, path: &str, body: &Value) -> Result<(u16, Bytes), TwError> {
-        let request = Request::builder()
-            .method(Method::POST)
-            .uri(format!("{}{path}", self.base_url))
-            .header(CONTENT_TYPE, "application/json")
-            .header(ACCEPT, "application/json")
-            .header("x-api-key", self.api_key.clone())
-            .body(Full::new(Bytes::from(body.to_string())))
-            .map_err(|e| TwError::Transport(format!("could not build the request: {e}")))?;
-        let response = self
-            .client
-            .request(request)
-            .await
-            .map_err(|e| TwError::Transport(e.to_string()))?;
-        let status = response.status().as_u16();
-        let bytes = Limited::new(response.into_body(), MAX_RESPONSE_BYTES)
-            .collect()
-            .await
-            .map_err(|e| TwError::Transport(format!("could not read the response: {e}")))?
-            .to_bytes();
-        Ok((status, bytes))
+        let http = JsonHttpClient::new(base_url, "x-api-key", api_key).map_err(TwError::Transport)?;
+        Ok(Self { http })
     }
 }
 
 impl TwApi for HttpTwApi {
     async fn post(&self, path: &str, body: Value) -> Result<Value, TwError> {
-        let (status, bytes) = tokio::time::timeout(REQUEST_TIMEOUT, self.send(path, &body))
-            .await
-            .map_err(|_| TwError::Transport(format!("{path} timed out after {}s", REQUEST_TIMEOUT.as_secs())))??;
+        let (status, bytes) = self.http.post(path, &body, REQUEST_TIMEOUT).await.map_err(TwError::Transport)?;
         let json: Option<Value> = serde_json::from_slice(&bytes).ok();
         if !(200..300).contains(&status) {
             let message = json

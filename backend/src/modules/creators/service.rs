@@ -1,10 +1,11 @@
 //! Creator use cases: profile with aggregated support, signed edits of the
-//! off-chain profile, handle resolution, the creator's wall and the creator
-//! count.
+//! off-chain profile and of the supporter rewards, handle resolution, the
+//! creator's wall and the creator count.
 
 use super::model::{CreatorRecord, CreatorView, HandleOwner, Stats};
-use super::profile::{check_fresh, signed_message, ProfileUpdate};
+use super::profile::{self, check_fresh, ProfileUpdate};
 use super::repository::CreatorRepository;
+use super::rewards::{self, RewardsSummary, RewardsUpdate};
 use crate::error::ApiError;
 use crate::modules::tips::model::TipPage;
 use crate::modules::tips::repository::TipRepository;
@@ -60,12 +61,8 @@ impl<C: CreatorRepository, T: TipRepository> CreatorService<C, T> {
         let profile = update.profile()?;
         let record = self.record_by_handle(handle).await?;
         check_fresh(update.timestamp, now)?;
-
-        let signature = decode_signature(&update.signature).ok_or(ApiError::InvalidSignature)?;
-        let message = signed_message(&record.handle, &profile, update.timestamp);
-        if !verify_signed_message(&record.owner, &message, &signature) {
-            return Err(ApiError::InvalidSignature);
-        }
+        let message = profile::signed_message(&record.handle, &profile, update.timestamp);
+        check_owner_signature(&record, &message, &update.signature)?;
 
         if !self.creators.save_profile(&record.handle, &profile, update.timestamp).await? {
             return Err(ApiError::StaleSignature(
@@ -74,6 +71,25 @@ impl<C: CreatorRepository, T: TipRepository> CreatorService<C, T> {
         }
         tracing::info!(handle = %record.handle, "profile updated");
         self.view(record).await
+    }
+
+    /// Saves the supporter rewards of `handle` with the same rules as
+    /// [`CreatorService::update_profile`] (owner's SEP-53 signature of
+    /// [`rewards::signed_message`], fresh, newer than the saved one).
+    pub async fn update_rewards(&self, handle: &str, update: &RewardsUpdate, now: i64) -> Result<RewardsSummary, ApiError> {
+        let rewards = update.rewards()?;
+        let record = self.record_by_handle(handle).await?;
+        check_fresh(update.ts, now)?;
+        let message = rewards::signed_message(&record.handle, &rewards, update.ts);
+        check_owner_signature(&record, &message, &update.signature)?;
+
+        if !self.creators.save_rewards(&record.handle, &rewards, update.ts).await? {
+            return Err(ApiError::StaleSignature(
+                "an update signed at the same time or later is already saved".into(),
+            ));
+        }
+        tracing::info!(handle = %record.handle, threshold = rewards.threshold, "rewards updated");
+        Ok(rewards.summary())
     }
 
     /// Mirrors `loadCreatorCount()`.
@@ -93,6 +109,18 @@ impl<C: CreatorRepository, T: TipRepository> CreatorService<C, T> {
     async fn view(&self, record: CreatorRecord) -> Result<CreatorView, ApiError> {
         let totals = self.tips.totals(&record.owner).await?;
         let profile = self.creators.profile(&record.handle).await?;
-        Ok(CreatorView::new(record, totals, profile))
+        let rewards = self.creators.rewards(&record.handle).await?;
+        Ok(CreatorView::new(record, totals, profile, rewards))
+    }
+}
+
+/// `signature` (base64 or hex) must be the creator owner's SEP-53 signature
+/// of `message`.
+fn check_owner_signature(record: &CreatorRecord, message: &str, signature: &str) -> Result<(), ApiError> {
+    let signature = decode_signature(signature).ok_or(ApiError::InvalidSignature)?;
+    if verify_signed_message(&record.owner, message, &signature) {
+        Ok(())
+    } else {
+        Err(ApiError::InvalidSignature)
     }
 }

@@ -9,6 +9,7 @@ use serde::Deserialize;
 
 use super::model::{CreatorView, HandleOwner, Stats};
 use super::profile::{ProfileUpdate, PROFILE_BODY_MAX};
+use super::rewards::{RewardsSummary, RewardsUpdate, REWARDS_BODY_MAX};
 use crate::app::AppState;
 use crate::clock::unix_now;
 use crate::error::ApiError;
@@ -21,6 +22,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/creators/{handle}/profile",
             put(put_profile).layer(DefaultBodyLimit::max(PROFILE_BODY_MAX)),
+        )
+        .route(
+            "/api/creators/{handle}/rewards",
+            put(put_rewards).layer(DefaultBodyLimit::max(REWARDS_BODY_MAX)),
         )
         .route("/api/handles/{handle}", get(get_handle))
         .route("/api/owners/{owner}", get(get_owner))
@@ -49,6 +54,24 @@ async fn put_profile(
         }
     })?;
     Ok(Json(state.creators.update_profile(&handle, &update, unix_now()).await?))
+}
+
+/// `PUT /api/creators/{handle}/rewards`: saves the supporter threshold and
+/// the exclusive text and link, signed by the handle's owner (see
+/// `rewards::signed_message`). Returns `{ supporterThreshold, hasExclusive }`.
+async fn put_rewards(
+    State(state): State<AppState>,
+    Path(handle): Path<String>,
+    body: Result<Json<RewardsUpdate>, JsonRejection>,
+) -> Result<Json<RewardsSummary>, ApiError> {
+    let Json(update) = body.map_err(|e| {
+        if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            ApiError::PayloadTooLarge(format!("the rewards body is limited to {REWARDS_BODY_MAX} bytes"))
+        } else {
+            ApiError::InvalidRewards(e.body_text())
+        }
+    })?;
+    Ok(Json(state.creators.update_rewards(&handle, &update, unix_now()).await?))
 }
 
 #[derive(Debug, Deserialize)]

@@ -1,5 +1,7 @@
-//! Storage of creators (`creators` table, see `migrations/0001_init.sql`) and
-//! their off-chain profiles (`profiles`, see `migrations/0003_profiles.sql`).
+//! Storage of creators (`creators` table, see `migrations/0001_init.sql`),
+//! their off-chain profiles (`profiles`, see `migrations/0003_profiles.sql`)
+//! and their supporter rewards (`creator_rewards`, see
+//! `migrations/0006_rewards.sql`).
 
 use std::future::Future;
 
@@ -8,6 +10,7 @@ use sqlx::Row;
 
 use super::model::{CreatorRecord, NewCreator};
 use super::profile::Profile;
+use super::rewards::Rewards;
 use crate::error::RepoError;
 
 /// Access to creators and their profiles, used by the services.
@@ -28,6 +31,18 @@ pub trait CreatorRepository: Send + Sync {
         &self,
         handle: &str,
         profile: &Profile,
+        signed_at: i64,
+    ) -> impl Future<Output = Result<bool, RepoError>> + Send;
+
+    /// The saved rewards of `handle`, `None` if it never saved them.
+    fn rewards(&self, handle: &str) -> impl Future<Output = Result<Option<Rewards>, RepoError>> + Send;
+
+    /// Saves the rewards of `handle` signed at `signed_at`, with the same
+    /// replay rule as [`CreatorRepository::save_profile`].
+    fn save_rewards(
+        &self,
+        handle: &str,
+        rewards: &Rewards,
         signed_at: i64,
     ) -> impl Future<Output = Result<bool, RepoError>> + Send;
 }
@@ -100,6 +115,46 @@ impl CreatorRepository for SqliteCreatorRepository {
         .bind(profile.display_name.as_deref())
         .bind(profile.bio.as_deref())
         .bind(profile.avatar_url.as_deref())
+        .bind(signed_at)
+        .execute(&self.pool)
+        .await?;
+        Ok(result.rows_affected() == 1)
+    }
+
+    async fn rewards(&self, handle: &str) -> Result<Option<Rewards>, RepoError> {
+        let row = sqlx::query("SELECT threshold, exclusive_text, exclusive_url FROM creator_rewards WHERE handle = ?")
+            .bind(handle)
+            .fetch_optional(&self.pool)
+            .await?;
+        row.map(|row| -> Result<Rewards, RepoError> {
+            let threshold: i64 = row.try_get("threshold")?;
+            Ok(Rewards {
+                threshold: u32::try_from(threshold)
+                    .map_err(|_| RepoError::Corrupt(format!("{handle}: threshold {threshold} out of range")))?,
+                exclusive_text: row.try_get("exclusive_text")?,
+                exclusive_url: row.try_get("exclusive_url")?,
+            })
+        })
+        .transpose()
+    }
+
+    async fn save_rewards(&self, handle: &str, rewards: &Rewards, signed_at: i64) -> Result<bool, RepoError> {
+        // One statement, like `save_profile`: two concurrent updates cannot
+        // both pass the "newer than the saved one" check.
+        let result = sqlx::query(
+            "INSERT INTO creator_rewards (handle, threshold, exclusive_text, exclusive_url, updated_at) \
+             VALUES (?, ?, ?, ?, ?) \
+             ON CONFLICT (handle) DO UPDATE SET \
+               threshold = excluded.threshold, \
+               exclusive_text = excluded.exclusive_text, \
+               exclusive_url = excluded.exclusive_url, \
+               updated_at = excluded.updated_at \
+             WHERE excluded.updated_at > creator_rewards.updated_at",
+        )
+        .bind(handle)
+        .bind(i64::from(rewards.threshold))
+        .bind(rewards.exclusive_text.as_deref())
+        .bind(rewards.exclusive_url.as_deref())
         .bind(signed_at)
         .execute(&self.pool)
         .await?;
@@ -225,6 +280,30 @@ mod tests {
 
         assert!(repo.save_profile("ana", &second, 101).await.expect("newer"));
         assert_eq!(repo.profile("ana").await.expect("query"), Some(second));
+    }
+
+    #[tokio::test]
+    async fn saves_rewards_only_when_newer() {
+        let pool = connect_in_memory().await;
+        let mut conn = pool.acquire().await.expect("connection");
+        insert(&mut conn, &creator("GANA", "ana")).await.expect("insert");
+        drop(conn);
+        let repo = SqliteCreatorRepository::new(pool);
+        assert_eq!(repo.rewards("ana").await.expect("query"), None);
+
+        let first = Rewards {
+            threshold: 5,
+            exclusive_text: Some("Gracias".into()),
+            exclusive_url: None,
+        };
+        assert!(repo.save_rewards("ana", &first, 100).await.expect("save"));
+        assert_eq!(repo.rewards("ana").await.expect("query"), Some(first.clone()));
+        assert!(!repo.save_rewards("ana", &Rewards::default(), 100).await.expect("replay"));
+        assert!(!repo.save_rewards("ana", &Rewards::default(), 99).await.expect("older"));
+        assert_eq!(repo.rewards("ana").await.expect("query"), Some(first));
+        assert!(repo.save_rewards("ana", &Rewards::default(), 101).await.expect("newer"));
+        assert_eq!(repo.rewards("ana").await.expect("query"), Some(Rewards::default()));
+        assert!(repo.save_rewards("nobody", &Rewards::default(), 1).await.is_err(), "unknown handle");
     }
 
     #[tokio::test]

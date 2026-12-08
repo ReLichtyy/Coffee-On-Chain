@@ -67,6 +67,31 @@ pub enum ApiError {
     /// The RPC could not be read or did not confirm the transaction in time.
     #[error("Stellar RPC: {0}")]
     Chain(String),
+    #[error("invalid rewards: {0}")]
+    InvalidRewards(String),
+    /// The `wallet` of a supporter request is not a `G...` account.
+    #[error("invalid wallet: {0}")]
+    InvalidWallet(String),
+    /// The wallet has not given the creator enough tips for the credential.
+    #[error("not eligible: {0}")]
+    NotEligible(String),
+    /// The wallet has no supporter credential (issued and not revoked) for
+    /// this creator.
+    #[error("this wallet has no supporter credential for this creator")]
+    NoCredential,
+    /// Supporter credentials are off on this server (no ACTA key, issuer
+    /// secret or issuer DID).
+    #[error("supporter credentials are not available on this server")]
+    RewardsUnavailable,
+    /// Supporter credentials are on, but no new one starts for now: a daily
+    /// cap of attempts was reached or the issuer account is under its XLM
+    /// floor. Unlike `rewards_unavailable`, it passes on its own.
+    #[error("supporter credentials are paused for now; try again later")]
+    RewardsPaused,
+    /// ACTA refused the request or could not be reached. Our own message:
+    /// their raw text stays in the log.
+    #[error("ACTA: {0}")]
+    Acta(String),
     #[error(transparent)]
     Repo(#[from] RepoError),
 }
@@ -86,7 +111,10 @@ impl ApiError {
             Self::InvalidGoal(_) | Self::InvalidTransaction(_) => StatusCode::BAD_REQUEST,
             Self::GoalConflict(_) => StatusCode::CONFLICT,
             Self::TransactionFailed(_) => StatusCode::UNPROCESSABLE_ENTITY,
-            Self::TrustlessWork(_) | Self::Chain(_) => StatusCode::BAD_GATEWAY,
+            Self::TrustlessWork(_) | Self::Chain(_) | Self::Acta(_) => StatusCode::BAD_GATEWAY,
+            Self::InvalidRewards(_) | Self::InvalidWallet(_) => StatusCode::BAD_REQUEST,
+            Self::NotEligible(_) | Self::NoCredential => StatusCode::FORBIDDEN,
+            Self::RewardsUnavailable | Self::RewardsPaused => StatusCode::SERVICE_UNAVAILABLE,
             Self::Repo(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -112,6 +140,13 @@ impl ApiError {
             Self::TrustlessWork(_) => "trustless_work_error",
             Self::TransactionFailed(_) => "transaction_failed",
             Self::Chain(_) => "chain_error",
+            Self::InvalidRewards(_) => "invalid_rewards",
+            Self::InvalidWallet(_) => "invalid_wallet",
+            Self::NotEligible(_) => "not_eligible",
+            Self::NoCredential => "no_credential",
+            Self::RewardsUnavailable => "rewards_unavailable",
+            Self::RewardsPaused => "rewards_paused",
+            Self::Acta(_) => "acta_error",
             Self::Repo(_) => "internal",
         }
     }
