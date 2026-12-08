@@ -1,7 +1,7 @@
 import { fetchCreator, fetchCreatorByOwner, fetchHandleOwner } from '../api/creators'
 import { fetchTips, MAX_TIP_PAGE } from '../api/tips'
 import type { Tip } from '../api/tips'
-import type { Profile } from '../api/creators'
+import type { Profile, RewardsSummary } from '../api/creators'
 import { registerCreator } from '../lib/contract'
 import type { Creator, PhaseListener } from '../lib/contract'
 import type { Wallet } from '../wallet'
@@ -13,6 +13,7 @@ const WALL_MAX_PAGES = 20
 export interface CreatorPageData {
   creator: Creator
   profile: Profile
+  rewards: RewardsSummary
   tips: Tip[]
 }
 

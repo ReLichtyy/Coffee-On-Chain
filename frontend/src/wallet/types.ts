@@ -11,7 +11,7 @@ import type { xdr } from '@stellar/stellar-sdk'
  * - `cavos.ts`: Cavos embedded wallet (docs/decisiones/0004), signed in with
  *   email or Google. The Cavos relayer pays fees and reserves, so it exposes
  *   `sponsored` and the services use that path instead of signing XDR. It
- *   cannot sign messages, so it has no `signMessage`.
+ *   signs messages with its own scheme (`cavos`), not SEP-53.
  *
  * Signing in and out is each adapter's own business (see `useWallet.tsx`).
  */
@@ -26,18 +26,41 @@ export interface Wallet {
    */
   readonly sponsored?: SponsoredActions
   /**
-   * Present when the wallet can sign an arbitrary text (SEP-53, `signMessage`
-   * in Freighter). Resolves to the base64 ed25519 signature. Used to prove who
-   * owns a page for off-chain edits (docs/decisiones/0010). Rejects with a
-   * `SignMessageError`.
+   * Present when the wallet can sign an arbitrary text. Used to prove who owns
+   * a wallet for off-chain actions: editing a page (docs/decisiones/0010) or
+   * reading a supporter's exclusive content.
    */
-  readonly signMessage?: (message: string) => Promise<string>
+  readonly messageSigner?: MessageSigner
 }
 
 /**
- * Why `signMessage` failed: the picked wallet does not implement it (Albedo),
- * the person cancelled, the wallet signed with another account, or anything
- * else. `cause` keeps the wallet's own error.
+ * How a signed message is built, which the backend needs to verify it:
+ * - `sep53`: SEP-53 (Freighter and other browser wallets): ed25519 over
+ *   sha256("Stellar Signed Message:\n" + message).
+ * - `cavos`: the Cavos kit's own: ed25519 over
+ *   "Cavos Signed Message:\n" + byte length + "\n" + message.
+ */
+export type MessageScheme = 'sep53' | 'cavos'
+
+export interface MessageSigner {
+  readonly scheme: MessageScheme
+  /** Signs `message` with the wallet's address and resolves to the base64 ed25519 signature. Rejects with a `SignMessageError`. */
+  sign(message: string): Promise<string>
+}
+
+/**
+ * The wallet's signer when it signs SEP-53, the scheme the backend checks for
+ * page owners (profile and rewards edits). Null otherwise.
+ */
+export function sep53Signer(wallet: Wallet): MessageSigner | null {
+  return wallet.messageSigner?.scheme === 'sep53' ? wallet.messageSigner : null
+}
+
+/**
+ * Why signing a message failed: the picked wallet does not implement it
+ * (Albedo) or cannot sign for this address, the person cancelled, the wallet
+ * signed with another account, or anything else. `cause` keeps the wallet's
+ * own error.
  */
 export class SignMessageError extends Error {
   readonly reason: 'unsupported' | 'rejected' | 'wrongAccount' | 'failed'

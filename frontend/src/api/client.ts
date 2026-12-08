@@ -19,6 +19,13 @@ export type ApiErrorCode =
   | 'trustless_work_error'
   | 'transaction_failed'
   | 'chain_error'
+  | 'invalid_rewards'
+  | 'invalid_wallet'
+  | 'rewards_unavailable'
+  | 'rewards_paused'
+  | 'not_eligible'
+  | 'no_credential'
+  | 'acta_error'
   | 'rate_limited'
   | 'internal'
 
@@ -40,6 +47,13 @@ const KNOWN_CODES: readonly string[] = [
   'trustless_work_error',
   'transaction_failed',
   'chain_error',
+  'invalid_rewards',
+  'invalid_wallet',
+  'rewards_unavailable',
+  'rewards_paused',
+  'not_eligible',
+  'no_credential',
+  'acta_error',
   'rate_limited',
   'internal',
 ] satisfies ApiErrorCode[]
@@ -144,6 +158,12 @@ export function nullableStr(obj: Json, key: string): string | null {
   const v = obj[key]
   if (v === null || v === undefined) return null
   if (typeof v !== 'string') throw shapeError(key, 'a string or null')
+  return v
+}
+
+export function bool(obj: Json, key: string): boolean {
+  const v = obj[key]
+  if (typeof v !== 'boolean') throw shapeError(key, 'a boolean')
   return v
 }
 

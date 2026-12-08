@@ -1518,6 +1518,87 @@ fieldset:disabled .cup-opt {
   outline: none;
 }
 
+/* supporter credential (ACTA) */
+.supporter {
+  margin-top: 36px;
+}
+.supporter-card {
+  display: grid;
+  max-width: 640px;
+}
+/* Spacing with margins, not the grid gap: the live region below is always
+   mounted (aria-live must be in the tree before its text arrives) and must
+   take no room while it is empty. */
+.supporter-card > * {
+  margin: 0;
+}
+.supporter-card > * + * {
+  margin-top: 12px;
+}
+.supporter-card > .supporter-status {
+  margin-top: 0;
+}
+.supporter-status > * {
+  margin: 12px 0 0;
+}
+.supporter-verified {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 14px;
+}
+.supporter-verified a {
+  color: var(--accent-ink);
+}
+.supporter-badge {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ok);
+  background: rgba(47, 122, 79, 0.1);
+  border: 1px solid rgba(47, 122, 79, 0.22);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.supporter-exclusive {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.supporter-exclusive .goal-subtitle,
+.supporter-exclusive p {
+  margin: 0;
+}
+.supporter-exclusive-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.supporter-exclusive a {
+  color: var(--accent-ink);
+}
+.supporter-form {
+  display: grid;
+  gap: 4px;
+}
+.supporter-form > p,
+.supporter-preload p {
+  margin: 0 0 8px;
+}
+.supporter-preload-retry {
+  margin-bottom: 14px;
+}
+.supporter-counter-over {
+  color: var(--bad);
+}
+/* Focus lands on these headings after an action (form opened, content shown); they are not controls. */
+.supporter-form .panel-title:focus,
+.supporter-exclusive .goal-subtitle:focus {
+  outline: none;
+}
+
 /* ------------------------------------------------------------ footer */
 
 .foot {

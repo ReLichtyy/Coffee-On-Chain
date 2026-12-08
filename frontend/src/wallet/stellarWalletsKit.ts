@@ -100,23 +100,26 @@ export function extensionWallet(address: string): Wallet {
       return signedTxXdr
     },
     // SEP-53 through the kit; Freighter returns the signature in base64.
-    async signMessage(message) {
-      init()
-      const moduleId = selectedModuleId()
-      let result: { signedMessage: string; signerAddress?: string }
-      try {
-        result = await StellarWalletsKit.signMessage(message, { networkPassphrase: NETWORK_PASSPHRASE, address })
-      } catch (err) {
-        // The message keeps the wallet's own text; the caller logs it
-        // (ProfileEditor logs every failed save).
-        throw signMessageFailure(err, moduleId)
-      }
-      // Some wallets (Lobstr) ignore `address` and sign with whatever account is active.
-      if (result.signerAddress && result.signerAddress !== address) {
-        throw new SignMessageError('wrongAccount', `wallet: signed with ${result.signerAddress}, expected ${address}`)
-      }
-      if (!result.signedMessage) throw new SignMessageError('failed', 'wallet: signMessage returned no signature')
-      return result.signedMessage
+    messageSigner: {
+      scheme: 'sep53',
+      async sign(message) {
+        init()
+        const moduleId = selectedModuleId()
+        let result: { signedMessage: string; signerAddress?: string }
+        try {
+          result = await StellarWalletsKit.signMessage(message, { networkPassphrase: NETWORK_PASSPHRASE, address })
+        } catch (err) {
+          // The message keeps the wallet's own text; the caller logs it
+          // (ProfileEditor and SupporterSection log every failure).
+          throw signMessageFailure(err, moduleId)
+        }
+        // Some wallets (Lobstr) ignore `address` and sign with whatever account is active.
+        if (result.signerAddress && result.signerAddress !== address) {
+          throw new SignMessageError('wrongAccount', `wallet: signed with ${result.signerAddress}, expected ${address}`)
+        }
+        if (!result.signedMessage) throw new SignMessageError('failed', 'wallet: signMessage returned no signature')
+        return result.signedMessage
+      },
     },
   }
 }

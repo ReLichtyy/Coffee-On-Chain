@@ -1,5 +1,5 @@
 import type { Creator } from 'coffee'
-import { getJson, int, isNotFound, nullableStr, putJson, record, seg, str, units } from './client'
+import { ApiError, bool, getJson, int, isNotFound, nullableStr, putJson, record, seg, str, units } from './client'
 import type { Json } from './client'
 
 // Creator reads and the signed profile edit, served by
@@ -14,10 +14,25 @@ export interface Profile {
   avatarUrl: string | null
 }
 
-/** A creator as `GET /api/creators/{handle}` returns it: on-chain data plus the profile. */
+/**
+ * Supporter rewards settings (ACTA credential). Public: the exclusive text and
+ * link themselves only reach supporters with a credential (api/supporter.ts).
+ */
+export interface RewardsSummary {
+  /** Tips a wallet needs to give the creator to claim the Supporter credential. */
+  supporterThreshold: number
+  /** Whether the creator saved exclusive content for supporters. */
+  hasExclusive: boolean
+}
+
+/** What the backend applies while a creator never set rewards (and what a backend without rewards implies). */
+export const DEFAULT_SUPPORTER_THRESHOLD = 3
+
+/** A creator as `GET /api/creators/{handle}` returns it: on-chain data, the profile and the rewards settings. */
 export interface CreatorWithProfile {
   creator: Creator
   profile: Profile
+  rewards: RewardsSummary
 }
 
 /** Body of `PUT /api/creators/{handle}/profile`. */
@@ -47,9 +62,21 @@ function toProfile(obj: Json): Profile {
   }
 }
 
+/**
+ * `supporterThreshold` and `hasExclusive`, from a creator or from the rewards
+ * PUT. A backend from before rewards sends neither: that reads as the
+ * defaults. A field that is there must be valid.
+ */
+export function toRewardsSummary(obj: Json): RewardsSummary {
+  const supporterThreshold = obj.supporterThreshold === undefined ? DEFAULT_SUPPORTER_THRESHOLD : int(obj, 'supporterThreshold')
+  if (supporterThreshold < 1) throw new ApiError(200, 'unexpected', 'API response: "supporterThreshold" is not at least 1')
+  const hasExclusive = obj.hasExclusive === undefined ? false : bool(obj, 'hasExclusive')
+  return { supporterThreshold, hasExclusive }
+}
+
 function toCreatorWithProfile(body: unknown): CreatorWithProfile {
   const obj = record(body, 'creator')
-  return { creator: toCreator(obj), profile: toProfile(obj) }
+  return { creator: toCreator(obj), profile: toProfile(obj), rewards: toRewardsSummary(obj) }
 }
 
 async function orUndefined<T>(read: Promise<T>): Promise<T | undefined> {

@@ -286,12 +286,12 @@ export async function resendGoalTx(signed: SignedGoalTx, onPhase: PhaseListener)
 }
 
 /** What the prepared transaction must do, checked before the wallet signs it. */
-type Expected =
+export type ExpectedGoalTx =
   | { kind: 'create' }
   | { kind: 'contribute'; escrowId: string | null; amount: bigint }
   | { kind: 'complete'; escrowId: string | null; creator: string }
 
-async function run(wallet: Wallet, expected: Expected, prepare: () => Promise<PreparedGoalTx>, onPhase: PhaseListener): Promise<Goal> {
+async function run(wallet: Wallet, expected: ExpectedGoalTx, prepare: () => Promise<PreparedGoalTx>, onPhase: PhaseListener): Promise<Goal> {
   if (wallet.kind === 'cavos') throw new GoalNeedsBrowserWalletError()
   onPhase('preparing')
   const prepared = await prepare()
@@ -315,7 +315,7 @@ async function run(wallet: Wallet, expected: Expected, prepare: () => Promise<Pr
  * its payer, fee and shape are checked. Returns its `maxTime` (unix seconds,
  * 0 when it never expires).
  */
-function checkPrepared(prepared: PreparedGoalTx, source: string, expected: Expected): number {
+export function checkPrepared(prepared: PreparedGoalTx, source: string, expected: ExpectedGoalTx): number {
   let tx
   try {
     tx = TransactionBuilder.fromXDR(prepared.unsignedXdr, NETWORK_PASSPHRASE)

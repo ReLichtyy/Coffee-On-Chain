@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { accountUrl, MESSAGE_MAX, txUrl } from '../config'
 import type { Tip } from '../api/tips'
-import type { CreatorWithProfile, Profile } from '../api/creators'
+import type { CreatorWithProfile, Profile, RewardsSummary } from '../api/creators'
 import { errorKey } from '../lib/contract'
 import type { Creator, ErrorKey, Phase, Support } from '../lib/contract'
 import { shortAddress, usdc } from '../lib/format'
@@ -15,12 +15,13 @@ import { AmountPicker } from '../components/AmountPicker'
 import { Cup, Ticket } from '../components/Ticket'
 import { ProfileEditor } from '../components/ProfileEditor'
 import { GoalSection } from '../components/GoalSection'
+import { SupporterSection } from '../components/SupporterSection'
 
 type Load =
   | { state: 'loading' }
   | { state: 'missing' }
   | { state: 'error' }
-  | { state: 'ok'; owner: string; creator: Creator; profile: Profile }
+  | { state: 'ok'; owner: string; creator: Creator; profile: Profile; rewards: RewardsSummary }
 
 export function CreatorPage({ handle }: { handle: string }) {
   const { t } = useI18n()
@@ -32,7 +33,7 @@ export function CreatorPage({ handle }: { handle: string }) {
     try {
       const data = await loadCreatorPage(handle)
       if (!data) return [{ state: 'missing' }, null]
-      return [{ state: 'ok', owner: data.creator.owner, creator: data.creator, profile: data.profile }, data.tips]
+      return [{ state: 'ok', owner: data.creator.owner, creator: data.creator, profile: data.profile, rewards: data.rewards }, data.tips]
     } catch (err) {
       console.error(`[creator] loading @${handle} failed`, err)
       return [{ state: 'error' }, null]
@@ -48,17 +49,31 @@ export function CreatorPage({ handle }: { handle: string }) {
         console.error(`[creator] @${handle} not found when refreshing after a tip; keeping the current page`)
         return
       }
-      setLoad({ state: 'ok', owner: data.creator.owner, creator: data.creator, profile: data.profile })
+      setLoad({ state: 'ok', owner: data.creator.owner, creator: data.creator, profile: data.profile, rewards: data.rewards })
       setTips(data.tips)
     } catch (err) {
       console.error(`[creator] refreshing @${handle} after a tip failed; keeping the current page`, err)
     }
   }, [handle])
 
-  // The PUT answers with the saved creator: no second read needed.
+  // The PUT answers with the saved creator: no second read needed. The
+  // rewards stay as shown: only the profile changed.
   const onProfileSaved = useCallback((saved: CreatorWithProfile) => {
-    setLoad({ state: 'ok', owner: saved.creator.owner, creator: saved.creator, profile: saved.profile })
+    setLoad((prev) =>
+      prev.state === 'ok' ? { ...prev, owner: saved.creator.owner, creator: saved.creator, profile: saved.profile } : prev,
+    )
   }, [])
+
+  const onRewardsSaved = useCallback((rewards: RewardsSummary) => {
+    setLoad((prev) => (prev.state === 'ok' ? { ...prev, rewards } : prev))
+  }, [])
+
+  // Tips that went through on this page: the supporter progress reads again on each.
+  const [tipSeq, setTipSeq] = useState(0)
+  const onTipSent = useCallback(async () => {
+    setTipSeq((n) => n + 1)
+    await refreshAfterTip()
+  }, [refreshAfterTip])
 
   useEffect(() => {
     let live = true
@@ -142,8 +157,16 @@ export function CreatorPage({ handle }: { handle: string }) {
 
         <GoalSection handle={creator.handle} owner={owner} />
 
+        <SupporterSection
+          handle={creator.handle}
+          owner={owner}
+          rewards={load.rewards}
+          refreshKey={tipSeq}
+          onRewardsSaved={onRewardsSaved}
+        />
+
         <div className="creator-grid">
-          <TipPanel owner={owner} creator={creator} onSent={refreshAfterTip} />
+          <TipPanel owner={owner} creator={creator} onSent={onTipSent} />
           <div className="wall">
             <h2 className="wall-title">{t.creator.wall}</h2>
             {tips === null && <p className="muted">{t.creator.wallLoading}</p>}

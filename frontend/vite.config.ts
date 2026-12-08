@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
@@ -29,5 +30,11 @@ export default defineConfig({
   optimizeDeps: {
     // The dev server pre-bundles dependencies with Rolldown, outside the plugin pipeline above.
     rolldownOptions: { plugins: [cryptoBrowserNobleCurves()] },
+  },
+  test: {
+    // Unit tests of pure logic, next to the code (src/**/*.test.ts). Node is
+    // enough: nothing they import touches the DOM.
+    include: ['src/**/*.test.ts'],
+    environment: 'node',
   },
 })

@@ -4,6 +4,7 @@ import type { CreatorWithProfile, Profile } from '../api/creators'
 import { useI18n } from '../i18n'
 import { AVATAR_URL_MAX, BIO_MAX, DISPLAY_NAME_MAX, profileErrorKey, updateProfile } from '../services/profile'
 import type { ProfileDraft, ProfileErrorKey, ProfilePhase } from '../services/profile'
+import { sep53Signer } from '../wallet'
 import type { Wallet } from '../wallet'
 
 /**
@@ -69,7 +70,7 @@ export function ProfileEditor({
     </div>
   )
 
-  if (!wallet.signMessage)
+  if (!sep53Signer(wallet))
     return (
       <div className="profile-editor">
         <p className="muted">{t.profile.needsBrowserWallet}</p>

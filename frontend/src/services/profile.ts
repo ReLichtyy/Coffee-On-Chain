@@ -2,7 +2,7 @@ import { ApiError } from '../api/client'
 import { putProfile } from '../api/creators'
 import type { CreatorWithProfile, Profile } from '../api/creators'
 import type { Messages } from '../i18n/en'
-import { SignMessageError } from '../wallet'
+import { sep53Signer, SignMessageError } from '../wallet'
 import type { Wallet } from '../wallet'
 
 // Editing the off-chain profile (docs/decisiones/0010). The owner proves the
@@ -22,10 +22,10 @@ export interface ProfileDraft {
   avatarUrl: string
 }
 
-/** Thrown before asking for a signature when the wallet cannot sign messages (Cavos). */
+/** Thrown before asking for a signature when the wallet cannot sign SEP-53 messages (Cavos). */
 export class ProfileNeedsMessageSigningError extends Error {
   constructor() {
-    super('profile: this wallet cannot sign messages; connect a browser wallet like Freighter')
+    super('profile: this wallet cannot sign SEP-53 messages; connect a browser wallet like Freighter')
     this.name = 'ProfileNeedsMessageSigningError'
   }
 }
@@ -58,7 +58,8 @@ export class ProfileFieldError extends Error {
 // Same rules as the backend. Cc: control characters; Cf: invisible formatting
 // characters (zero-width spaces and joiners, bidi overrides such as U+202E).
 const NAME_HIDDEN = /[\p{Cc}\p{Cf}]/u
-const BIO_HIDDEN = /(?!\n)\p{Cc}|\p{Cf}/u
+/** Hidden characters in a text that may have line breaks (`check_multiline_text` in the backend): the bio and the exclusive text. */
+export const MULTILINE_HIDDEN = /(?!\n)\p{Cc}|\p{Cf}/u
 // The name replaces the @handle in the page title: it cannot look like one.
 const NAME_HANDLE_LIKE = /^[@\uFF20\uFE6B]/
 
@@ -68,7 +69,7 @@ export function profileFieldProblem(profile: Profile): ProfileFieldProblem | nul
     if (NAME_HIDDEN.test(profile.displayName)) return 'nameHidden'
     if (NAME_HANDLE_LIKE.test(profile.displayName)) return 'nameAt'
   }
-  if (profile.bio !== null && BIO_HIDDEN.test(profile.bio)) return 'bioHidden'
+  if (profile.bio !== null && MULTILINE_HIDDEN.test(profile.bio)) return 'bioHidden'
   return null
 }
 
@@ -110,7 +111,8 @@ export async function updateProfile(
   draft: ProfileDraft,
   onPhase: (phase: ProfilePhase) => void,
 ): Promise<CreatorWithProfile> {
-  if (!wallet.signMessage) throw new ProfileNeedsMessageSigningError()
+  const signer = sep53Signer(wallet)
+  if (!signer) throw new ProfileNeedsMessageSigningError()
   const profile = normalizeProfile(draft)
   const problem = profileFieldProblem(profile)
   if (problem) throw new ProfileFieldError(problem)
@@ -118,7 +120,7 @@ export async function updateProfile(
 
   const timestamp = Math.floor(Date.now() / 1000)
   onPhase('signing')
-  const signature = await wallet.signMessage(profileMessage(handle, profile, timestamp))
+  const signature = await signer.sign(profileMessage(handle, profile, timestamp))
   onPhase('saving')
   return putProfile(handle, { ...profile, timestamp, signature })
 }
