@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import type { CreatorWithProfile, Profile } from '../api/creators'
 import { useI18n } from '../i18n'
 import { AVATAR_URL_MAX, BIO_MAX, DISPLAY_NAME_MAX, profileErrorKey, updateProfile } from '../services/profile'
@@ -70,87 +70,90 @@ export function ProfileEditor({
     </div>
   )
 
-  if (!sep53Signer(wallet))
-    return (
-      <div className="profile-editor">
-        <p className="muted">{t.profile.needsBrowserWallet}</p>
-      </div>
-    )
-
-  if (!open)
-    return (
-      <div className="profile-editor">
-        <button type="button" className="btn btn-ghost" onClick={start}>
-          {t.profile.edit}
-        </button>
+  // One card for every state: the title and what the profile is stay put,
+  // the body switches between the note, the edit button and the form.
+  const titleId = `${formId}-title`
+  let body: ReactNode | undefined
+  if (!sep53Signer(wallet)) body = <p className="muted">{t.profile.needsBrowserWallet}</p>
+  else if (!open)
+    body = (
+      <>
+        <div className="form-actions">
+          <button type="button" className="btn btn-ghost" onClick={start}>
+            {t.profile.edit}
+          </button>
+        </div>
         {status}
-      </div>
+      </>
     )
 
   return (
-    <form className="panel profile-editor profile-form" aria-labelledby={`${formId}-title`} onSubmit={save}>
-      <h2 className="panel-title" id={`${formId}-title`}>
-        {t.profile.title}
-      </h2>
-      <p className="muted">{t.profile.lead}</p>
-
-      <label className="field">
-        <span>{t.profile.displayName}</span>
-        <input
-          value={draft.displayName}
-          maxLength={DISPLAY_NAME_MAX}
-          onChange={set('displayName')}
-          disabled={busy}
-          autoComplete="name"
-          aria-describedby={`${formId}-name-help`}
-        />
-        <small className="muted" id={`${formId}-name-help`}>
-          {t.profile.displayNameHelp(handle)} {t.profile.counter(draft.displayName.length, DISPLAY_NAME_MAX)}
-        </small>
-      </label>
-
-      <label className="field">
-        <span>{t.profile.bio}</span>
-        <textarea
-          value={draft.bio}
-          maxLength={BIO_MAX}
-          rows={4}
-          onChange={set('bio')}
-          disabled={busy}
-          aria-describedby={`${formId}-bio-help`}
-        />
-        <small className="muted" id={`${formId}-bio-help`}>
-          {t.profile.counter(draft.bio.length, BIO_MAX)}
-        </small>
-      </label>
-
-      <label className="field">
-        <span>{t.profile.avatarUrl}</span>
-        <input
-          type="url"
-          inputMode="url"
-          value={draft.avatarUrl}
-          maxLength={AVATAR_URL_MAX}
-          placeholder={t.profile.avatarPlaceholder}
-          onChange={set('avatarUrl')}
-          disabled={busy}
-          aria-describedby={`${formId}-avatar-help`}
-        />
-        <small className="muted" id={`${formId}-avatar-help`}>
-          {t.profile.avatarHelp}
-        </small>
-      </label>
-
-      <div className="setup-row">
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {phase === 'signing' ? t.profile.signing : phase === 'saving' ? t.profile.saving : t.profile.save}
-        </button>
-        <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)} disabled={busy}>
-          {t.profile.cancel}
-        </button>
+    <section className="card form profile-editor" aria-labelledby={titleId}>
+      <div className="form-h">
+        <h2 id={titleId}>{t.profile.title}</h2>
       </div>
-      {status}
-    </form>
+      <p className="form-lead">{t.profile.lead}</p>
+      {body ?? (
+        <form className="profile-form" aria-labelledby={titleId} onSubmit={save}>
+          <label className="field">
+            <span>{t.profile.displayName}</span>
+            <input
+              value={draft.displayName}
+              maxLength={DISPLAY_NAME_MAX}
+              onChange={set('displayName')}
+              disabled={busy}
+              autoComplete="name"
+              aria-describedby={`${formId}-name-help`}
+            />
+            <small className="muted" id={`${formId}-name-help`}>
+              {t.profile.displayNameHelp(handle)} {t.profile.counter(draft.displayName.length, DISPLAY_NAME_MAX)}
+            </small>
+          </label>
+
+          <label className="field">
+            <span>{t.profile.bio}</span>
+            <textarea
+              value={draft.bio}
+              maxLength={BIO_MAX}
+              rows={4}
+              onChange={set('bio')}
+              disabled={busy}
+              aria-describedby={`${formId}-bio-help`}
+            />
+            <small className="muted" id={`${formId}-bio-help`}>
+              {t.profile.counter(draft.bio.length, BIO_MAX)}
+            </small>
+          </label>
+
+          <label className="field">
+            <span>{t.profile.avatarUrl}</span>
+            <input
+              type="url"
+              inputMode="url"
+              value={draft.avatarUrl}
+              maxLength={AVATAR_URL_MAX}
+              placeholder={t.profile.avatarPlaceholder}
+              onChange={set('avatarUrl')}
+              disabled={busy}
+              aria-describedby={`${formId}-avatar-help`}
+            />
+            <small className="muted" id={`${formId}-avatar-help`}>
+              {t.profile.avatarHelp}
+            </small>
+          </label>
+
+          <div className="form-actions">
+            <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)} disabled={busy}>
+              {t.profile.cancel}
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={busy}>
+              {phase === 'signing' ? t.profile.signing : phase === 'saving' ? t.profile.saving : t.profile.save}
+            </button>
+          </div>
+          {status}
+        </form>
+      )}
+    </section>
   )
 }
 

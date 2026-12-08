@@ -1,3 +1,5 @@
+import { parseConfigHandle } from './lib/handle'
+
 /** CoffeeOnChain contract deployed on testnet (see docs/arquitectura.md). */
 const fallbackContractId = 'CDSFQ3FBUTEEJO7B4K7LE4AEPGK2WHSCNUKDSJCEZJHURTTN7JRNXDBG'
 const envContractId = import.meta.env.VITE_CONTRACT_ID as string | undefined
@@ -29,6 +31,16 @@ export const CAVOS_APP_ID: string | null = (import.meta.env.VITE_CAVOS_APP_ID as
  * would land on a new, empty wallet (https://docs.cavos.xyz/docs/environments).
  */
 export const CAVOS_APP_SALT = 'coffeeonchain'
+
+/**
+ * A registered creator the home page links to as a real example. Optional:
+ * without it the home page shows no such link (there is no fallback handle,
+ * since an unregistered one would land on "doesn't exist").
+ */
+export const DEMO_HANDLE: string | null = parseConfigHandle(
+  'VITE_DEMO_HANDLE',
+  import.meta.env.VITE_DEMO_HANDLE as string | undefined,
+)
 
 export const RPC_URL ='https://soroban-testnet.stellar.org'
 export const HORIZON_URL = 'https://horizon-testnet.stellar.org'

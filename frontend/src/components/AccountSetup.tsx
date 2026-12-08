@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { USDC_FAUCET } from '../config'
 import { errorKey } from '../lib/contract'
 import type { ErrorKey, Phase } from '../lib/contract'
@@ -8,6 +9,8 @@ import type { Wallet } from '../wallet'
 import { useWallet } from '../wallet/useWallet'
 import { useI18n } from '../i18n'
 import { ConnectOptions } from './ConnectOptions'
+import { Icon } from './Icon'
+import type { IconName } from './Icon'
 
 /** Loads the connected wallet's account (exists, USDC trustline, balances). */
 export function useAccount() {
@@ -119,39 +122,74 @@ export function AccountSetup({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sponsoredSetup, wallet])
 
-  const errorLine = error && <p className="error">{t.errors[error]}</p>
+  const errorLine = error && (
+    <div className="notice is-err" role="alert">
+      <Icon name="alert" />
+      <span>{t.errors[error]}</span>
+    </div>
+  )
 
   if (!wallet)
-    return (
-      <div className="setup">
-        {(extensionOnly || !cavos) && <p>{t.setup.connect}</p>}
+    return extensionOnly || !cavos ? (
+      <SetupCard icon="wallet">
+        <p>{t.setup.connect}</p>
         <ConnectOptions extensionOnly={extensionOnly} />
+      </SetupCard>
+    ) : (
+      <div className="setup">
+        <ConnectOptions />
       </div>
     )
 
-  if (wallet.kind === 'cavos' && cavos?.needsDeviceApproval) return <p className="setup error">{t.connect.deviceApproval}</p>
+  if (wallet.kind === 'cavos' && cavos?.needsDeviceApproval)
+    return (
+      <div className="setup">
+        <div className="notice is-err">
+          <Icon name="alert" />
+          <span>{t.connect.deviceApproval}</span>
+        </div>
+      </div>
+    )
 
-  if (!account) return <div className="setup muted">{t.setup.checking}</div>
+  if (!account)
+    return (
+      <p className="setup setup-checking" role="status">
+        <span className="spin" aria-hidden="true" />
+        {t.setup.checking}
+      </p>
+    )
 
   // Not busy and still not ready: it failed (error shown) or the network has
   // not caught up yet. Either way the person gets a way out.
-  if (sponsoredSetup)
+  if (sponsoredSetup) {
+    const stalled = !busy && triedFor === wallet.address
     return (
-      <div className="setup">
+      <SetupCard icon="shield">
         <p>{t.setup.cavosPreparing}</p>
+        {busy && (
+          <>
+            <span className="setup-bar" aria-hidden="true">
+              <i />
+            </span>
+            <p className="setup-fine" role="status">
+              {t.setup.cavosWait}
+            </p>
+          </>
+        )}
         {errorLine}
-        {!busy && triedFor === wallet.address && !error && <p className="muted">{t.setup.cavosSlow}</p>}
-        {!busy && triedFor === wallet.address && (
+        {stalled && !error && <p className="setup-fine">{t.setup.cavosSlow}</p>}
+        {stalled && (
           <button className="btn btn-primary btn-block" onClick={() => runSponsored(wallet)}>
             {t.setup.retry}
           </button>
         )}
-      </div>
+      </SetupCard>
     )
+  }
 
   if (!account.exists)
     return (
-      <div className="setup">
+      <SetupCard icon="spark">
         <p>{t.setup.activate}</p>
         <button
           className="btn btn-primary btn-block"
@@ -161,40 +199,55 @@ export function AccountSetup({
             run(() => activateAccount(wallet))
           }}
         >
+          {busy && <span className="spin" aria-hidden="true" />}
           {busy ? t.setup.activating : t.setup.activateBtn}
         </button>
         {errorLine}
-      </div>
+      </SetupCard>
     )
 
   if (!account.hasUsdc)
     return (
-      <div className="setup">
+      <SetupCard icon="drop">
         <p>{t.setup.trust}</p>
         <button className="btn btn-primary btn-block" disabled={!!busy} onClick={() => run(() => addUsdcTrustline(wallet, setBusy))}>
+          {busy && <span className="spin" aria-hidden="true" />}
           {busy === 'signing' ? t.setup.trustSigning : busy ? t.setup.trustAdding : t.setup.trustBtn}
         </button>
         {errorLine}
-      </div>
+      </SetupCard>
     )
 
   if (account.usdc < needUsdc)
     return (
-      <div className="setup">
+      <SetupCard icon="wallet">
         <p>{t.setup.funds(account.usdc.toFixed(2), needUsdc)}</p>
+        <AddressBox address={wallet.address} />
         <div className="setup-row">
           <a className="btn btn-primary" href={USDC_FAUCET} target="_blank" rel="noreferrer">
             {t.setup.faucet}
+            <span aria-hidden="true">↗</span>
           </a>
           <button className="btn btn-ghost" onClick={() => refresh()}>
             {t.setup.haveThem}
           </button>
         </div>
-        <AddressBox address={wallet.address} />
-      </div>
+      </SetupCard>
     )
 
   return null
+}
+
+/** One step of getting the wallet ready: an icon, what is missing and how to fix it. */
+export function SetupCard({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return (
+    <div className="setup setup-card">
+      <span className="setup-ico" aria-hidden="true">
+        <Icon name={icon} />
+      </span>
+      {children}
+    </div>
+  )
 }
 
 /** Waits between account checks after the sponsored setup: Horizon can trail the relayer. */
@@ -255,13 +308,11 @@ function AddressBox({ address }: { address: string }) {
 
   return (
     <div className="addr-box">
-      <span className="muted">{t.setup.yourAddress}</span>
-      <div className="addr-row">
-        <code className="addr">{address}</code>
-        <button type="button" className="btn btn-ghost" onClick={copy}>
-          {copied ? t.setup.copied : t.setup.copy}
-        </button>
-      </div>
+      <span className="sr-only">{t.setup.yourAddress}</span>
+      <code className="addr-box-value">{address}</code>
+      <button type="button" className="addr-box-copy" onClick={copy}>
+        {copied ? t.setup.copied : t.setup.copy}
+      </button>
     </div>
   )
 }

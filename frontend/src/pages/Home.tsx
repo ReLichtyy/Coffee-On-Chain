@@ -1,148 +1,242 @@
-import { useState } from 'react'
-import { contractUrl } from '../config'
+import { useId, useState } from 'react'
+import { contractUrl, DEMO_HANDLE } from '../config'
 import { useI18n } from '../i18n'
 import { linkProps, navigate } from '../lib/router'
-import { TipDemo } from '../components/TipDemo'
-import { Cup, Ticket } from '../components/Ticket'
-import { ClosingDoodles, HeroDoodles } from '../components/Art'
+import { pageAddress } from '../lib/tipLook'
+import { Backdrop } from '../components/Backdrop'
+import { Icon } from '../components/Icon'
+import { LogoMark } from '../components/Logo'
+import { Reveal } from '../components/Reveal'
+import { TipStage } from '../components/TipStage'
+
+/** Sample creator of the home demo and the step illustrations. */
+const DEMO = { name: 'Ana Rojas', handle: 'ana_draws', price: 3 }
+
+/** A title with one accent part in serif italics: [before, accent, after]. */
+function Accent({ parts }: { parts: [string, string, string] }) {
+  return (
+    <>
+      {parts[0]}
+      <em>{parts[1]}</em>
+      {parts[2]}
+    </>
+  )
+}
 
 export function Home() {
   const { t } = useI18n()
+  const host = window.location.host
   return (
-    <>
-      <section className="hero">
-        <HeroDoodles />
-        <div className="wrap hero-grid">
-          <div className="hero-copy">
-            <h1>
-              {t.hero.titleA}
-              <br />
-              <em>{t.hero.titleB}</em>
-            </h1>
-            <p className="lead">{t.hero.lead}</p>
-            <div className="hero-ctas">
-              <a className="btn btn-primary btn-lg" {...linkProps('/create')}>
-                {t.hero.ctaPrimary}
-              </a>
-              <a className="btn btn-ghost btn-lg" href="#how-it-works">
-                {t.hero.ctaSecondary}
-              </a>
-            </div>
-            <ul className="hero-facts">
-              {t.hero.facts.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="tray">
-            <TipDemo />
-          </div>
-        </div>
+    <div className="home">
+      <Backdrop floaters />
+
+      <section className="wrap hero-e">
+        <Reveal className="hero-copy" stagger>
+          <h1>
+            {t.hero.titleA} <em>{t.hero.titleB}</em>
+          </h1>
+          <p className="hero-lead">{t.hero.lead}</p>
+          <ClaimForm />
+          {DEMO_HANDLE && (
+            <p className="hero-alt">
+              <span className="av" aria-hidden="true">
+                {DEMO_HANDLE[0].toUpperCase()}
+              </span>
+              {t.hero.seeReal} <a {...linkProps(`/${DEMO_HANDLE}`)}>{pageAddress(host, DEMO_HANDLE)}</a>
+            </p>
+          )}
+        </Reveal>
+        <Reveal className="hero-vis" delay={2}>
+          <TipStage
+            widget
+            name={DEMO.name}
+            handle={DEMO.handle}
+            subtitle={t.demo.role}
+            price={DEMO.price}
+            wall={[
+              { message: t.demo.peek[0], amount: '3.00' },
+              { message: t.demo.peek[1], amount: '15.00' },
+            ]}
+          />
+        </Reveal>
       </section>
 
-      <section className="section" id="how-it-works">
-        <div className="wrap">
-          <h2 className="title">{t.steps.title}</h2>
-          <ol className="steps">
-            <li className="step">
-              <span className="step-n">1</span>
-              <h3>{t.steps.items[0].title}</h3>
-              <p>{t.steps.items[0].body}</p>
-              <div className="step-ui">
-                <div className="mini-input">
-                  <span className="muted">coffeeonchain/</span>
-                  <span>ana_draws</span>
+      <section className="wrap sec" id="how-it-works">
+        <Reveal className="sec-head">
+          <h2>
+            <Accent parts={t.steps.title} />
+          </h2>
+          <p>{t.steps.lead}</p>
+        </Reveal>
+        <Reveal as="ol" className="steps3" stagger>
+          <li className="card step">
+            <div className="step-viz">
+              <div className="step-viz-col">
+                <div className="mini mini-claim" aria-hidden="true">
+                  <span>…/</span>
+                  <b>{DEMO.handle}</b>
+                  <i>{t.steps.create}</i>
                 </div>
-                <div className="mini-row">
-                  <span className="muted">{t.steps.price}</span>
-                  <strong>3 USDC</strong>
-                </div>
+                <span className="mini mini-price">{t.creator.price(DEMO.price.toFixed(2))}</span>
               </div>
-            </li>
-            <li className="step">
-              <span className="step-n">2</span>
-              <h3>{t.steps.items[1].title}</h3>
-              <p>{t.steps.items[1].body}</p>
-              <div className="step-ui">
-                <div className="mini-link">coffeeonchain.app/ana_draws</div>
-                <div className="mini-cups" aria-hidden="true">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <span key={n} className={n > 3 ? 'is-empty' : ''}>
-                      <Cup size={22} />
-                    </span>
+            </div>
+            <StepText n={1} item={t.steps.items[0]} />
+          </li>
+          <li className="card step">
+            <div className="step-viz" aria-hidden="true">
+              <div className="share">
+                <span className="mini share-link">
+                  <span className="share-url">{pageAddress(host, DEMO.handle)}</span>
+                  <i>{t.steps.copy}</i>
+                </span>
+                <div className="share-tags">
+                  {t.steps.places.map((p) => (
+                    <span key={p}>{p}</span>
                   ))}
                 </div>
               </div>
-            </li>
-            <li className="step">
-              <span className="step-n">3</span>
-              <h3>{t.steps.items[2].title}</h3>
-              <p>{t.steps.items[2].body}</p>
-              <div className="step-ui step-ticket">
-                <Ticket
-                  demo
-                  t={{ from: 'GCEZWKCA5VLDNRLN3RPRJMRZOX3Z6G5CHCGSNFHEYVXM3XOJMDS674JZ', coffees: 3, amount: '9', message: t.steps.sampleMessage }}
-                />
-              </div>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <section className="section section-alt torn-top">
-        <div className="wrap">
-          <h2 className="title">{t.compare.title}</h2>
-          <div className="compare" role="table">
-            <div className="compare-row compare-head" role="row">
-              <span role="columnheader" />
-              <span role="columnheader">{t.compare.colOld}</span>
-              <span role="columnheader">{t.compare.colNew}</span>
             </div>
-            {t.compare.rows.map(([k, a, b]) => (
-              <div className="compare-row" role="row" key={k}>
-                <span role="rowheader">{k}</span>
-                <span role="cell" className="muted" data-label={t.compare.colOld}>
-                  {a}
+            <StepText n={2} item={t.steps.items[1]} />
+          </li>
+          <li className="card step">
+            <div className="step-viz" aria-hidden="true">
+              <div className="mini mini-tip">
+                <span className="plus">+{(DEMO.price * 3).toFixed(2)} USDC</span>
+                <span className="when">
+                  {t.ticket.justNow} · {t.creator.txShort}
                 </span>
-                <span role="cell" data-label={t.compare.colNew}>
-                  {b}
+                <span className="m">“{t.steps.sampleMessage}”</span>
+              </div>
+            </div>
+            <StepText n={3} item={t.steps.items[2]} />
+          </li>
+        </Reveal>
+      </section>
+
+      <section className="wrap sec">
+        <Reveal className="sec-head">
+          <h2>
+            <Accent parts={t.compare.title} />
+          </h2>
+          <p>{t.compare.lead}</p>
+        </Reveal>
+        <Reveal className="compare" role="table" aria-label={t.compare.colNew}>
+          <div className="compare-row" role="row">
+            <span className="cmp-h" role="columnheader" />
+            <span className="cmp-h cmp-old" role="columnheader">
+              {t.compare.colOld}
+            </span>
+            <span className="cmp-h cmp-new" role="columnheader">
+              <LogoMark size={22} />
+              {t.compare.colNew}
+            </span>
+          </div>
+          {t.compare.rows.map(([k, a, b]) => (
+            <div className="compare-row" role="row" key={k}>
+              <span className="cmp-k" role="rowheader">
+                {k}
+              </span>
+              <span className="cmp-old" role="cell">
+                {a}
+              </span>
+              <span className="cmp-new" role="cell">
+                <Icon name="tick" />
+                <span>{b}</span>
+              </span>
+            </div>
+          ))}
+        </Reveal>
+      </section>
+
+      <section className="wrap sec" id="whats-next">
+        <Reveal className="sec-head">
+          <h2>
+            <Accent parts={t.next.title} />
+          </h2>
+          <p>{t.next.lead}</p>
+        </Reveal>
+        <Reveal as="ul" className="tracks" stagger>
+          <li className="card track">
+            <div className="step-viz" aria-hidden="true">
+              <div className="mini mini-login">
+                <span className="mini-btn">
+                  <Icon name="google" />
+                  {t.connect.google}
+                </span>
+                <span className="mini-btn is-dark">
+                  <Icon name="mail" />
+                  {t.connect.email}
                 </span>
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
+            <TrackText item={t.next.items[0]} />
+          </li>
+          <li className="card track">
+            <div className="step-viz" aria-hidden="true">
+              <div className="mini mini-goal">
+                <h4>{t.next.goalName}</h4>
+                <div className="mini-bar">
+                  <i style={{ width: '64%' }} />
+                </div>
+                <div className="mini-goal-meta">
+                  <span>{t.goal.progress('96', '150')}</span>
+                  <span>{t.goal.supporters(14)}</span>
+                </div>
+                <p className="esc">
+                  <Icon name="shield" />
+                  {t.next.escrow}
+                </p>
+              </div>
+            </div>
+            <TrackText item={t.next.items[1]} />
+          </li>
+          <li className="card track">
+            <div className="step-viz" aria-hidden="true">
+              <div className="mini mini-cred">
+                <span className="medal">
+                  <span>S</span>
+                </span>
+                <div>
+                  <b>{t.next.supporterOf(DEMO.handle)}</b>
+                  <small>{t.next.tipsOf(3, 5)}</small>
+                  <div className="meter">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <i key={n} className={n <= 3 ? 'is-on' : ''} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <TrackText item={t.next.items[2]} />
+          </li>
+        </Reveal>
       </section>
 
-      <section className="section section-field torn-top" id="whats-next">
-        <div className="wrap">
-          <h2 className="title">{t.next.title}</h2>
-          <p className="lead lead-on-dark">{t.next.lead}</p>
-          <div className="coming">
-            {t.next.items.map((item) => (
-              <article key={item.title}>
-                <h3>{item.title}</h3>
-                <p>{item.body}</p>
-              </article>
-            ))}
+      <section className="wrap sec" id="privacy">
+        <Reveal className="priv">
+          <div>
+            <h2 className="h2">
+              <Accent parts={t.privacy.title} />
+            </h2>
+            <p className="priv-lead">{t.privacy.lead}</p>
           </div>
-        </div>
-      </section>
-
-      <section className="section torn-top" id="privacy">
-        <div className="wrap">
-          <h2 className="title">{t.privacy.title}</h2>
-          <p className="lead narrow">{t.privacy.lead}</p>
-          <div className="privacy">
-            <div className="privacy-col">
-              <h3>{t.privacy.publicTitle}</h3>
+          <div className="priv-cols">
+            <div className="priv-col">
+              <h3>
+                <Icon name="chain" />
+                {t.privacy.publicTitle}
+              </h3>
               <ul>
                 {t.privacy.publicItems.map((x) => (
                   <li key={x}>{x}</li>
                 ))}
               </ul>
             </div>
-            <div className="privacy-col">
-              <h3>{t.privacy.privateTitle}</h3>
+            <div className="priv-col">
+              <h3>
+                <Icon name="lock" />
+                {t.privacy.privateTitle}
+              </h3>
               <ul>
                 {t.privacy.privateItems.map((x) => (
                   <li key={x}>{x}</li>
@@ -150,46 +244,85 @@ export function Home() {
               </ul>
             </div>
           </div>
-          <p className="fine narrow">
+          <p className="priv-fine">
             {t.privacy.fine}{' '}
             <a href={contractUrl()} target="_blank" rel="noreferrer">
               {t.privacy.fineLink}
             </a>
             .
           </p>
-        </div>
+        </Reveal>
       </section>
 
-      <ClaimCta />
-    </>
+      <section className="wrap">
+        <Reveal className="cta">
+          <h2 className="h2">
+            <Accent parts={t.claim.title} />
+          </h2>
+          <ClaimForm />
+        </Reveal>
+      </section>
+    </div>
   )
 }
 
-function ClaimCta() {
+function StepText({ n, item }: { n: number; item: { title: string; body: string } }) {
+  return (
+    <div className="step-txt">
+      <span className="step-n" aria-hidden="true">
+        {n}
+      </span>
+      <h3>{item.title}</h3>
+      <p>{item.body}</p>
+    </div>
+  )
+}
+
+function TrackText({ item }: { item: { title: string; by: string; body: string } }) {
+  return (
+    <div className="track-txt">
+      <h3>{item.title}</h3>
+      <p className="by">{item.by}</p>
+      <p>{item.body}</p>
+    </div>
+  )
+}
+
+/** Username field that hands the handle to the create page (`/create?handle=`). */
+function ClaimForm() {
   const { t } = useI18n()
+  const helpId = useId()
   const [handle, setHandle] = useState('')
   const clean = handle.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)
   return (
-    <section className="section cta torn-top">
-      <ClosingDoodles />
-      <div className="wrap cta-grid">
-        <h2 className="title">{t.claim.title}</h2>
-        <form
-          className="claim"
-          onSubmit={(e) => {
-            e.preventDefault()
-            navigate(clean ? `/create?handle=${clean}` : '/create')
-          }}
-        >
-          <label className="claim-field">
-            <span className="muted">coffeeonchain/</span>
-            <input value={clean} onChange={(e) => setHandle(e.target.value)} placeholder={t.claim.placeholder} aria-label={t.claim.label} />
-          </label>
-          <button className="btn btn-primary btn-lg" type="submit">
-            {t.claim.cta}
-          </button>
-        </form>
-      </div>
-    </section>
+    <>
+      <form
+        className="claim"
+        onSubmit={(e) => {
+          e.preventDefault()
+          navigate(clean ? `/create?handle=${clean}` : '/create')
+        }}
+      >
+        <span className="pre" aria-hidden="true">
+          {window.location.host}/
+        </span>
+        <input
+          value={clean}
+          onChange={(e) => setHandle(e.target.value)}
+          placeholder={t.claim.placeholder}
+          aria-label={t.claim.label}
+          aria-describedby={helpId}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <button className="btn btn-primary" type="submit">
+          {t.claim.cta}
+        </button>
+      </form>
+      <p className="claim-help" id={helpId}>
+        {t.claim.help}
+      </p>
+    </>
   )
 }

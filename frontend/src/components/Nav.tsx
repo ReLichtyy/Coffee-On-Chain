@@ -1,9 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { linkProps } from '../lib/router'
+import { linkProps, useRoute } from '../lib/router'
 import { useWallet } from '../wallet/useWallet'
 import { shortAddress } from '../lib/format'
 import { accountUrl } from '../config'
-import { ConnectOptions } from './ConnectOptions'
+import { fetchCreatorByOwner } from '../api/creators'
+import { forgetClaimedHandleUnless, resolveOwnHandle, useClaimedHandle } from '../lib/ownHandle'
+import type { OwnedHandle } from '../lib/ownHandle'
+import { ConnectButton } from './ConnectDialog'
 import { Dropdown } from './Dropdown'
 import { Flag } from './Flag'
 import { LANGS, useI18n } from '../i18n'
@@ -46,32 +49,48 @@ function useNavCollapse(deps: unknown[]) {
   return { barRef, measureRef, collapsed }
 }
 
+/**
+ * The handle of the page the connected wallet owns, or null (no wallet, no
+ * page, or the lookup failed: then the nav offers "Create my page", which
+ * tells an owner they already have one). Looked up again on each route change
+ * so a page created a moment ago shows up; until the lookup sees it, the
+ * handle this wallet just claimed on /create is used (lib/ownHandle).
+ */
+function useOwnHandle(address: string | null, routeKey: string): string | null {
+  const [own, setOwn] = useState<OwnedHandle | null>(null)
+  const claimed = useClaimedHandle()
+  useEffect(() => forgetClaimedHandleUnless(address), [address])
+  useEffect(() => {
+    if (!address) return
+    let live = true
+    fetchCreatorByOwner(address).then(
+      (creator) => live && setOwn(creator ? { address, handle: creator.handle } : null),
+      (err: unknown) => console.error(`[nav] looking up the page of ${address} failed; keeping the last known page`, err),
+    )
+    return () => {
+      live = false
+    }
+  }, [address, routeKey])
+  return resolveOwnHandle(address, own, claimed)
+}
+
 function WalletButton() {
   const { t } = useI18n()
   const { address, connecting, connectExtension, disconnect, cavos } = useWallet()
   const [copied, setCopied] = useState(false)
 
-  if (!address && cavos)
-    return (
-      <Dropdown buttonClass="btn btn-ghost" label={connecting ? t.nav.connecting : t.nav.connect}>
-        {() => (
-          <div className="wallet-panel connect-panel">
-            <ConnectOptions />
-          </div>
-        )}
-      </Dropdown>
-    )
+  if (!address && cavos) return <ConnectButton className="btn nav-pill" />
 
   if (!address)
     return (
-      <button className="btn btn-ghost" onClick={connectExtension} disabled={connecting}>
+      <button className="btn nav-pill" onClick={connectExtension} disabled={connecting}>
         {connecting ? t.nav.connecting : t.nav.connect}
       </button>
     )
 
   return (
     <Dropdown
-      buttonClass="btn btn-ghost nav-wallet"
+      buttonClass="btn nav-pill nav-wallet"
       ariaLabel={t.nav.walletMenu}
       label={
         <>
@@ -121,7 +140,7 @@ function LangSelect() {
   const current = LANGS.find((l) => l.code === lang) ?? LANGS[0]
   return (
     <Dropdown
-      buttonClass="btn btn-ghost lang-button"
+      buttonClass="btn nav-pill lang-button"
       ariaLabel={`${t.nav.language}: ${current.name}`}
       label={
         <>
@@ -154,25 +173,37 @@ function LangSelect() {
   )
 }
 
-function Items({ onPick }: { onPick?: () => void }) {
+/** What the main button of the bar leads to, from the route and the connected wallet. */
+interface NavCta {
+  /** Section links of the home page; other pages leave them out. */
+  links: boolean
+  /** The owner's own page, a ghost "Create my page" on other pages, or nothing on the create page itself. */
+  page: { to: string; label: 'myPage' | 'createPage'; primary: boolean } | null
+}
+
+function Items({ cta, onPick }: { cta: NavCta; onPick?: () => void }) {
   const { t } = useI18n()
   return (
     <>
-      <ul className="nav-links">
-        {NAV_LINKS.map((l) => (
-          <li key={l.to}>
-            <a {...linkProps(l.to)} onClickCapture={onPick}>
-              {t.nav[l.key]}
-            </a>
-          </li>
-        ))}
-      </ul>
+      {cta.links && (
+        <ul className="nav-links">
+          {NAV_LINKS.map((l) => (
+            <li key={l.to}>
+              <a {...linkProps(l.to)} onClickCapture={onPick}>
+                {t.nav[l.key]}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="nav-actions">
         <LangSelect />
         <WalletButton />
-        <a className="btn btn-primary" {...linkProps('/create')} onClickCapture={onPick}>
-          {t.nav.createPage}
-        </a>
+        {cta.page && (
+          <a className={`btn ${cta.page.primary ? 'btn-primary' : 'btn-ghost'}`} {...linkProps(cta.page.to)} onClickCapture={onPick}>
+            {t.nav[cta.page.label]}
+          </a>
+        )}
       </div>
     </>
   )
@@ -181,7 +212,21 @@ function Items({ onPick }: { onPick?: () => void }) {
 export function Nav() {
   const { t, lang } = useI18n()
   const { address } = useWallet()
-  const { barRef, measureRef, collapsed } = useNavCollapse([lang, address])
+  const route = useRoute()
+  const routeKey = route.name === 'creator' ? `creator:${route.handle}` : route.name
+  const ownHandle = useOwnHandle(address, routeKey)
+  const onOwnPage = route.name === 'creator' && route.handle === ownHandle
+  const cta: NavCta = {
+    links: route.name === 'home',
+    page: ownHandle
+      ? onOwnPage
+        ? null
+        : { to: `/${ownHandle}`, label: 'myPage', primary: true }
+      : route.name === 'create'
+        ? null
+        : { to: '/create', label: 'createPage', primary: route.name === 'home' },
+  }
+  const { barRef, measureRef, collapsed } = useNavCollapse([lang, address, routeKey, ownHandle])
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
 
@@ -204,7 +249,7 @@ export function Nav() {
         {/* Invisible copy used to measure the bar's natural width */}
         <div className="nav-measure" ref={measureRef} aria-hidden="true">
           <Logo />
-          <Items />
+          <Items cta={cta} />
         </div>
 
         {collapsed ? (
@@ -213,7 +258,7 @@ export function Nav() {
           </button>
         ) : (
           <nav className="nav-row" aria-label="Main">
-            <Items />
+            <Items cta={cta} />
           </nav>
         )}
       </div>
@@ -221,7 +266,7 @@ export function Nav() {
       {sheetOpen && (
         <nav id="nav-sheet" className="nav-sheet" aria-label="Main">
           <div className="wrap">
-            <Items onPick={() => setOpen(false)} />
+            <Items cta={cta} onPick={() => setOpen(false)} />
           </div>
         </nav>
       )}

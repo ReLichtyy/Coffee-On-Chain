@@ -222,8 +222,8 @@ export function GoalSection({ handle, owner }: { handle: string; owner: string }
   else body = <GoalView goal={load.goal} handle={handle} wallet={wallet} isOwner={isOwner} now={now} actions={actions} />
 
   return (
-    <section className="goal" aria-labelledby={headingId}>
-      <h2 className="wall-title" id={headingId} ref={headingRef} tabIndex={-1}>
+    <section className="card goal" aria-labelledby={headingId}>
+      <h2 className="card-title goal-section-title" id={headingId} ref={headingRef} tabIndex={-1}>
         {t.goal.title}
       </h2>
       {body}

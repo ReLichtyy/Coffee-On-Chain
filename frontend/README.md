@@ -84,7 +84,7 @@ Todo el código, rutas e identificadores van en inglés. Los textos de la interf
 
 ## Diseño
 
-Papel crema, tinta espresso y un solo acento (crema de café). Tipografía Bricolage Grotesque, Instrument Serif en itálica para los acentos y Geist Mono para datos. El motivo de la marca es el recibo de cafetería: cada propina es un tiquete con el hash de su transacción, con sello y bordes rasgados entre secciones. Las manchas de taza (`RingStain` en `src/components/Art.tsx`) se usan poco: una en el hero y una en el cierre.
+Papel cálido, tinta casi negra y los colores de un cafetal: verde hoja como acento (y en los fondos oscuros), amarillo mantequilla, celeste pálido y café tostado. Tipografía Bricolage Grotesque, Instrument Serif en itálica para los acentos y Geist Mono para datos. Los motivos de la marca son el banner del cafetal (`public/img/banner-cafetal.svg`), las hojas y granos que flotan detrás de la página (`src/components/Backdrop.tsx`) y el pase de recibo con talón desprendible que deja cada propina, con el hash de su transacción (`src/components/TipPass.tsx`).
 
 - Una sola lista de elementos de la barra (`NAV_LINKS` en `src/components/Nav.tsx`) para escritorio, menú del teléfono y footer.
 - La barra pasa a "Menú" midiendo si entra completa, no por un ancho fijo. Si se agrega o cambia algo en la barra, revisar de 320 a 1600 px.

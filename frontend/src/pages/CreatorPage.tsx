@@ -1,21 +1,30 @@
-import { useCallback, useEffect, useState } from 'react'
-import { accountUrl, MESSAGE_MAX, txUrl } from '../config'
+import { useCallback, useEffect, useId, useState } from 'react'
+import type { ReactNode } from 'react'
+import { accountUrl, USDC_FAUCET, txUrl } from '../config'
 import type { Tip } from '../api/tips'
 import type { CreatorWithProfile, Profile, RewardsSummary } from '../api/creators'
 import { errorKey } from '../lib/contract'
 import type { Creator, ErrorKey, Phase, Support } from '../lib/contract'
-import { shortAddress, usdc } from '../lib/format'
+import { ago, dateTime, shortAddress, usdc } from '../lib/format'
 import { linkProps } from '../lib/router'
+import { DEFAULT_LOOK } from '../lib/tipLook'
 import { loadCreatorPage } from '../services/creators'
 import { tipCreator } from '../services/tips'
 import { useWallet } from '../wallet/useWallet'
 import { useI18n } from '../i18n'
 import { AccountSetup, useAccount } from '../components/AccountSetup'
-import { AmountPicker } from '../components/AmountPicker'
-import { Cup, Ticket } from '../components/Ticket'
+import { Icon } from '../components/Icon'
 import { ProfileEditor } from '../components/ProfileEditor'
 import { GoalSection } from '../components/GoalSection'
+import { PageNote } from '../components/PageNote'
+import { Reveal } from '../components/Reveal'
 import { SupporterSection } from '../components/SupporterSection'
+import { TipBox } from '../components/TipBox'
+import type { PayMethod, WallPeekRow } from '../components/TipBox'
+import { TipPass } from '../components/TipPass'
+import type { PassData } from '../components/TipPass'
+import { TipStage } from '../components/TipStage'
+import { WhereBar } from '../components/WhereBar'
 
 type Load =
   | { state: 'loading' }
@@ -68,12 +77,18 @@ export function CreatorPage({ handle }: { handle: string }) {
     setLoad((prev) => (prev.state === 'ok' ? { ...prev, rewards } : prev))
   }, [])
 
-  // Tips that went through on this page: the supporter progress reads again on each.
+  // Tips that went through on this page: the supporter progress reads again on
+  // each, and the wall highlights the last one.
   const [tipSeq, setTipSeq] = useState(0)
-  const onTipSent = useCallback(async () => {
-    setTipSeq((n) => n + 1)
-    await refreshAfterTip()
-  }, [refreshAfterTip])
+  const [freshTx, setFreshTx] = useState<string | null>(null)
+  const onTipSent = useCallback(
+    async (hash?: string) => {
+      setTipSeq((n) => n + 1)
+      setFreshTx(hash ?? null)
+      await refreshAfterTip()
+    },
+    [refreshAfterTip],
+  )
 
   useEffect(() => {
     let live = true
@@ -87,107 +102,115 @@ export function CreatorPage({ handle }: { handle: string }) {
     }
   }, [fetchAll])
 
-  if (load.state === 'loading')
+  if (load.state === 'loading') return <PageNote busy title={t.creator.loading(handle)} />
+
+  if (load.state === 'missing')
     return (
-      <section className="section page-top">
-        <div className="wrap muted">{t.creator.loading(handle)}</div>
-      </section>
+      <PageNote icon="cup" title={t.creator.missingTitle(handle)} lead={t.creator.missingLead}>
+        <a className="btn btn-primary btn-lg" {...linkProps(`/create?handle=${handle}`)}>
+          {t.creator.claim(handle)}
+        </a>
+      </PageNote>
     )
 
-  if (load.state !== 'ok')
-    return (
-      <section className="section page-top">
-        <div className="wrap empty">
-          <h1 className="title">{load.state === 'missing' ? t.creator.missingTitle(handle) : t.creator.errorTitle}</h1>
-          <p className="lead">{load.state === 'missing' ? t.creator.missingLead : t.creator.errorLead}</p>
-          {load.state === 'missing' && (
-            <a className="btn btn-primary btn-lg" {...linkProps(`/create?handle=${handle}`)}>
-              {t.creator.claim(handle)}
-            </a>
-          )}
-        </div>
-      </section>
-    )
+  if (load.state !== 'ok') return <PageNote icon="alert" title={t.creator.errorTitle} lead={t.creator.errorLead} />
 
   const { owner, creator, profile } = load
   const name = profile.displayName ?? `@${creator.handle}`
+  const ownerWallet = wallet && wallet.address === owner ? wallet : null
+  const priceLine = t.creator.price(usdc(creator.price))
+  const avatar = <CreatorAvatar handle={creator.handle} name={name} url={profile.avatarUrl} />
+
   return (
-    <section className="section page-top">
-      <div className="wrap creator">
-        <header className="creator-head">
+    <div className="cpage">
+      <div className={`banner cbanner is-${DEFAULT_LOOK.banner}`} aria-hidden="true" />
+      <div className="wrap">
+        <Reveal as="header" className="chead">
           <CreatorAvatar handle={creator.handle} name={name} url={profile.avatarUrl} />
-          <div className="creator-id">
+          <div className="chead-who">
             {/* The @handle is what identifies the page (the name is free text), so it
                 stays in the heading, right under the name. <bdi> keeps a
                 right-to-left name from reordering it. */}
-            <h1 className="creator-name">
+            <h1>
               {profile.displayName ? (
                 <>
                   <bdi>{profile.displayName}</bdi>
-                  <span className="creator-handle">@{creator.handle}</span>
+                  <span className="chead-handle">@{creator.handle}</span>
                 </>
               ) : (
                 `@${creator.handle}`
               )}
             </h1>
-            {profile.bio && <p className="creator-bio">{profile.bio}</p>}
-            <a className="muted mono" href={accountUrl(owner)} target="_blank" rel="noreferrer">
-              {t.creator.explorer(shortAddress(owner))}
-            </a>
+            <p className="chead-meta">
+              <a className="link" href={accountUrl(owner)} target="_blank" rel="noreferrer">
+                {t.creator.explorer(shortAddress(owner))} ↗
+              </a>
+            </p>
           </div>
-          <dl className="creator-stats">
-            <div>
+          <dl className="ctotals">
+            <div className="kv">
               <dt>{t.creator.stats.coffees}</dt>
               <dd>{creator.coffees}</dd>
             </div>
-            <div>
+            <div className="kv">
               <dt>{t.creator.stats.tips}</dt>
               <dd>{creator.tips}</dd>
             </div>
-            <div>
+            <div className="kv is-big">
               <dt>{t.creator.stats.received}</dt>
-              <dd>{usdc(creator.total)} USDC</dd>
+              <dd>
+                {usdc(creator.total)}
+                <small>USDC</small>
+              </dd>
             </div>
           </dl>
-        </header>
-
-        {wallet && wallet.address === owner && (
-          <ProfileEditor wallet={wallet} handle={creator.handle} profile={profile} onSaved={onProfileSaved} />
+        </Reveal>
+        {profile.bio && <p className="cbio">{profile.bio}</p>}
+        {ownerWallet && (
+          <Reveal className="own-bar">
+            <p>{t.creator.own}</p>
+            <WhereBar handle={creator.handle} />
+          </Reveal>
         )}
+      </div>
 
-        <GoalSection handle={creator.handle} owner={owner} />
+      <div className="wrap cgrid">
+        <div className="ccol">
+          <Reveal>
+            <GoalSection handle={creator.handle} owner={owner} />
+          </Reveal>
+          <Reveal>
+            <Wall tips={tips} freshTx={freshTx} />
+          </Reveal>
+        </div>
 
-        <SupporterSection
-          handle={creator.handle}
-          owner={owner}
-          rewards={load.rewards}
-          refreshKey={tipSeq}
-          onRewardsSaved={onRewardsSaved}
-        />
-
-        <div className="creator-grid">
-          <TipPanel owner={owner} creator={creator} onSent={onTipSent} />
-          <div className="wall">
-            <h2 className="wall-title">{t.creator.wall}</h2>
-            {tips === null && <p className="muted">{t.creator.wallLoading}</p>}
-            {tips?.length === 0 && (
-              <div className="wall-empty">
-                <Cup size={28} />
-                <p>{t.creator.wallEmpty}</p>
-              </div>
-            )}
-            <div className="wall-list">
-              {tips?.map((tip) => (
-                <Ticket
-                  key={tip.id}
-                  t={{ from: tip.from, coffees: tip.coffees, amount: usdc(tip.amount), message: tip.message, at: tip.at, txHash: tip.txHash }}
-                />
-              ))}
-            </div>
-          </div>
+        <div className="aside">
+          {ownerWallet ? (
+            <>
+              <Reveal>
+                <BoxPreview creator={creator} name={name} avatar={avatar} tips={tips} />
+              </Reveal>
+              <Reveal>
+                <ProfileEditor wallet={ownerWallet} handle={creator.handle} profile={profile} onSaved={onProfileSaved} />
+              </Reveal>
+            </>
+          ) : (
+            <Reveal>
+              <TipPanel owner={owner} creator={creator} name={name} subtitle={priceLine} avatar={avatar} onSent={onTipSent} />
+            </Reveal>
+          )}
+          <Reveal>
+            <SupporterSection
+              handle={creator.handle}
+              owner={owner}
+              rewards={load.rewards}
+              refreshKey={tipSeq}
+              onRewardsSaved={onRewardsSaved}
+            />
+          </Reveal>
         </div>
       </div>
-    </section>
+    </div>
   )
 }
 
@@ -200,7 +223,7 @@ function CreatorAvatar({ handle, name, url }: { handle: string; name: string; ur
   if (url && url !== failedUrl)
     return (
       <img
-        className="avatar avatar-lg avatar-img"
+        className="av av-img"
         src={url}
         alt={t.creator.avatarAlt(name)}
         referrerPolicy="no-referrer"
@@ -211,35 +234,143 @@ function CreatorAvatar({ handle, name, url }: { handle: string; name: string; ur
       />
     )
   return (
-    <span className="avatar avatar-lg" aria-hidden="true">
+    <span className="av" aria-hidden="true">
       {handle[0]?.toUpperCase()}
     </span>
   )
 }
 
-function TipPanel({ owner, creator, onSent }: { owner: string; creator: Creator; onSent: () => Promise<void> }) {
+/** Recent tips read from the network, newest first. The one just sent is highlighted. */
+function Wall({ tips, freshTx }: { tips: Tip[] | null; freshTx: string | null }) {
+  const { t, lang } = useI18n()
+  const headingId = useId()
+  return (
+    <section className="card wallc" aria-labelledby={headingId}>
+      <div className="card-head">
+        <h2 className="card-title" id={headingId}>
+          {t.creator.wall}
+        </h2>
+        <span className="fine">{t.creator.wallNote}</span>
+      </div>
+      {tips === null && <p className="muted">{t.creator.wallLoading}</p>}
+      {tips?.length === 0 && (
+        <div className="wall-empty">
+          <Icon name="cup" />
+          <p>{t.creator.wallEmpty}</p>
+        </div>
+      )}
+      {tips && tips.length > 0 && (
+        <ul className="wall-rows">
+          {tips.map((tip) => (
+            <li key={tip.id} className={`wall-row ${tip.txHash === freshTx ? 'is-new' : ''}`}>
+              <span className="wcup">
+                <Icon name="cup" />
+                <b aria-hidden="true">{tip.coffees}</b>
+                <span className="sr-only">{t.demo.coffees(tip.coffees)}</span>
+              </span>
+              <div className="wall-main">
+                {tip.message ? <p className="wall-msg">{tip.message}</p> : <p className="wall-msg is-none">{t.ticket.noMessage}</p>}
+                <p className="wall-meta">
+                  {shortAddress(tip.from)} · {ago(tip.at, lang) ?? t.ticket.justNow}
+                </p>
+              </div>
+              <p className="wall-amt">
+                {usdc(tip.amount)}
+                <span className="sr-only"> USDC</span>
+                <a
+                  href={txUrl(tip.txHash)}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={t.creator.viewTipTx(usdc(tip.amount), shortAddress(tip.from), dateTime(tip.at, lang))}
+                >
+                  {t.creator.txShort}
+                </a>
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/**
+ * The owner's own tip box with the customisation bar. Visual only: nothing
+ * is saved, and the card says so. The page link is already in the owner bar.
+ */
+function BoxPreview({ creator, name, avatar, tips }: { creator: Creator; name: string; avatar: ReactNode; tips: Tip[] | null }) {
   const { t } = useI18n()
-  const { wallet } = useWallet()
+  const headingId = useId()
+  const wall: WallPeekRow[] = (tips ?? []).slice(0, 2).map((tip) => ({ message: tip.message, amount: usdc(tip.amount) }))
+  return (
+    <section className="card form" aria-labelledby={headingId}>
+      <div className="form-h">
+        <h2 id={headingId}>{t.creator.boxTitle}</h2>
+      </div>
+      <p className="form-lead">{t.creator.boxLead}</p>
+      <TipStage
+        flat
+        where={false}
+        name={name}
+        handle={creator.handle}
+        subtitle={t.creator.price(usdc(creator.price))}
+        avatar={avatar}
+        price={Number(usdc(creator.price))}
+        wall={wall}
+      />
+    </section>
+  )
+}
+
+/** The steps a tip goes through, as shown in the progress row. */
+type TipStep = Phase | 'done'
+
+function TipPanel({
+  owner,
+  creator,
+  name,
+  subtitle,
+  avatar,
+  onSent,
+}: {
+  owner: string
+  creator: Creator
+  name: string
+  subtitle: string
+  avatar: ReactNode
+  onSent: (hash?: string) => Promise<void>
+}) {
+  const { t } = useI18n()
+  const { wallet, cavos } = useWallet()
   const address = wallet?.address ?? null
   const { account, refresh } = useAccount()
   const [coffees, setCoffees] = useState(1)
   const [message, setMessage] = useState('')
+  const [method, setMethod] = useState<PayMethod>('social')
   const [phase, setPhase] = useState<Phase | null>(null)
   const [error, setError] = useState<ErrorKey | null>(null)
-  const [done, setDone] = useState<{ hash?: string; support?: Support } | null>(null)
+  const [done, setDone] = useState<{ support?: Support; pass: PassData } | null>(null)
 
   const amount = creator.price * BigInt(coffees)
   const amountNum = Number(usdc(amount))
-  const isOwner = address === owner
   const ready = !!address && !!account?.exists && account.hasUsdc && account.usdc >= amountNum
+  // Email or Google is only offered when Cavos is configured; the switch only
+  // matters before connecting (after that the connected wallet pays).
+  const payMethod: PayMethod = cavos ? method : 'wallet'
 
   async function tip() {
     if (!wallet) return
     setError(null)
     setDone(null)
+    const sent = { coffees, amount: usdc(amount), message: message.trim() }
+    let hash: string | undefined
     try {
-      const { support, hash } = await tipCreator(wallet, creator, amount, message.trim(), setPhase)
-      setDone({ hash, support })
+      const result = await tipCreator(wallet, creator, amount, sent.message, setPhase)
+      hash = result.hash
+      setDone({
+        support: result.support,
+        pass: { ...sent, handle: creator.handle, from: wallet.address, to: owner, at: new Date(), hash, sponsored: !!wallet.sponsored },
+      })
       setMessage('')
     } catch (e) {
       console.error(`[creator] tipping @${creator.handle} failed`, e)
@@ -250,7 +381,7 @@ function TipPanel({ owner, creator, onSent }: { owner: string; creator: Creator;
     // The tip is already on-chain: a failed refresh must not show as a failed tip.
     try {
       await Promise.all([
-        onSent(),
+        onSent(hash),
         refresh().catch((err: unknown) => console.error('[creator] refreshing the wallet after a tip failed', err)),
       ])
     } finally {
@@ -258,59 +389,96 @@ function TipPanel({ owner, creator, onSent }: { owner: string; creator: Creator;
     }
   }
 
-  const label =
-    phase === 'signing'
-      ? t.creator.signing
-      : phase === 'sending'
-        ? t.creator.sending
-        : phase
-          ? t.creator.preparing
-          : t.creator.send(coffees, usdc(amount))
+  const payLabel = phase ? (
+    <span className="pay-busy">
+      <span className="spin" aria-hidden="true" />
+      {phase === 'signing' ? t.creator.signing : phase === 'sending' ? t.creator.sending : t.creator.preparing}
+    </span>
+  ) : error ? (
+    t.creator.retry
+  ) : undefined
+
+  // A sponsored wallet (Cavos) never asks for a signature: no "Sign" step.
+  const steps: TipStep[] = wallet?.sponsored ? ['preparing', 'sending', 'done'] : ['preparing', 'signing', 'sending', 'done']
+  const current = phase ? steps.indexOf(phase) : -1
 
   return (
-    <aside className="panel tip-panel">
-      <h2 className="panel-title">{t.creator.tipTitle(creator.handle)}</h2>
-      <p className="muted">{t.creator.price(usdc(creator.price))}</p>
+    <div className="tip-aside">
+      <TipBox
+        name={name}
+        handle={creator.handle}
+        subtitle={subtitle}
+        avatar={avatar}
+        look={DEFAULT_LOOK}
+        amountLabel={(n) => usdc(creator.price * BigInt(n))}
+        coffees={coffees}
+        onCoffeesChange={setCoffees}
+        message={message}
+        onMessageChange={setMessage}
+        messageHelp={t.creator.messageHelp}
+        showMethod={!wallet && !!cavos}
+        method={payMethod}
+        onMethodChange={setMethod}
+        onPay={() => void tip()}
+        payLabel={payLabel}
+        busy={!!phase}
+        action={
+          ready ? undefined : (
+            <div className="tipw-setup">
+              <AccountSetup account={account} refresh={refresh} needUsdc={amountNum} extensionOnly={payMethod === 'wallet'} />
+            </div>
+          )
+        }
+      >
+        {phase && !done && (
+          <ol className="pay-steps" aria-label={t.creator.stepsLabel}>
+            {steps.map((s, i) => (
+              <li key={s} className={i < current ? 'is-done' : i === current ? 'is-now' : undefined} aria-current={i === current ? 'step' : undefined}>
+                {t.creator.steps[s]}
+              </li>
+            ))}
+          </ol>
+        )}
+        {phase === 'signing' && (
+          <p className="wallet-pop">
+            <Icon name="wallet" />
+            <span>{t.creator.walletPopup}</span>
+          </p>
+        )}
+        {error && (
+          <div className="notice is-err" role="alert">
+            <Icon name="alert" />
+            <span>{t.errors[error]}</span>
+          </div>
+        )}
+        {error === 'balance' && (
+          <div className="notice is-info">
+            <Icon name="info" />
+            <span>
+              {t.creator.noFunds[0]}
+              <a href={USDC_FAUCET} target="_blank" rel="noreferrer">
+                {t.creator.noFunds[1]}
+              </a>
+              {t.creator.noFunds[2]}
+            </span>
+          </div>
+        )}
+        <p className="tipw-fine">{t.creator.fine(creator.handle)}</p>
+      </TipBox>
 
-      <AmountPicker
-        name="coffees"
-        value={coffees}
-        onChange={setCoffees}
-        priceLabel={(n) => `${usdc(creator.price * BigInt(n))} USDC`}
-        legend={t.creator.amountLegend}
-        disabled={!!phase}
-      />
-
-      <label className="field">
-        <span>{t.creator.message}</span>
-        <textarea value={message} maxLength={MESSAGE_MAX} rows={3} onChange={(e) => setMessage(e.target.value)} disabled={!!phase} />
-        <small className="muted">
-          {t.creator.messageHelp} {message.length}/{MESSAGE_MAX}
-        </small>
-      </label>
-
-      {isOwner ? (
-        <p className="setup muted">{t.creator.own}</p>
-      ) : !ready ? (
-        <AccountSetup account={account} refresh={refresh} needUsdc={amountNum} />
-      ) : (
-        <button className="btn btn-primary btn-block btn-lg" onClick={tip} disabled={!!phase}>
-          {label}
-        </button>
-      )}
-
-      {error && <p className="error">{t.errors[error]}</p>}
-      {done && (
-        <p className="success">
-          {done.support ? t.creator.done(done.support.coffees, creator.handle) : t.creator.doneSent(creator.handle)}{' '}
-          {done.hash && (
-            <a href={txUrl(done.hash)} target="_blank" rel="noreferrer">
-              {t.creator.viewTx}
-            </a>
-          )}
-        </p>
-      )}
-      <p className="fine">{t.creator.fine(creator.handle)}</p>
-    </aside>
+      <div className="done-wrap" aria-live="polite">
+        {done && (
+          <>
+            <div className="notice is-ok">
+              <Icon name="check" />
+              <span>
+                {done.support ? t.creator.done(done.support.coffees, creator.handle) : t.creator.doneSent(creator.handle)}
+              </span>
+            </div>
+            <TipPass pass={done.pass} />
+          </>
+        )}
+      </div>
+    </div>
   )
 }
