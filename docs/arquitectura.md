@@ -22,7 +22,8 @@ Cavos está integrado solo para propinar ([0008](decisiones/0008-cavos-kit-para-
 │       Stellar Wallets Kit (Freighter...)  ← propinas y alta │
 └──────┬──────────────────────────────────────┬───────────────┘
        │ firma y envía                        │ lee (GET /api/...)
-       │ (tip, register)                      │ pide XDR sin firmar
+       │ (tip, register)                      │ edita perfil (PUT, mensaje firmado)
+       │                                      │ pide XDR sin firmar
        ▼                                      ▼
 ┌────────────────┐  getEvents cada ~5 s  ┌──────────────────────────┐
 │ Contrato       │ ─────────────────────►│ backend/ (Rust, axum)    │
@@ -51,6 +52,8 @@ Quien propina elige monto y mensaje público opcional, firma una llamada a `tip`
 
 `require_auth` en toda función que mueva dinero o cambie un perfil: nadie propina en nombre de otro ni edita un perfil ajeno.
 
+El perfil off-chain (nombre, bio y foto por URL) no pasa por el contrato: el dueño firma un mensaje con su wallet (SEP-53, `signMessage` de Freighter) y lo manda a `PUT /api/creators/{handle}/profile`. El backend arma el mismo mensaje con los campos recibidos y verifica la firma contra la wallet dueña del handle que indexó del evento `register`. No es una transacción y no cuesta nada ([0010](decisiones/0010-perfil-off-chain.md)).
+
 ### 2. Cavos: cómo se paga
 
 El camino principal para quien no tiene wallet de Stellar: entra con email (código) o Google y Cavos le crea una wallet embebida (cuenta clásica `G...`); el relayer de Cavos crea la cuenta, agrega la trustline de USDC y paga la llamada a `tip`. Por ahora solo propinar va por Cavos; registrar una página sigue con Freighter, que también queda para quien ya tiene wallet. Ver [0004](decisiones/0004-integrar-los-tres-tracks.md) y [0008](decisiones/0008-cavos-kit-para-propinas.md).
@@ -71,7 +74,8 @@ Regla completa en [0003](decisiones/0003-que-es-publico-y-que-no.md). Resumen:
 |---|---|
 | Monto, wallets, fecha | On-chain (evento) |
 | Mensaje público | On-chain (evento), permanente |
-| Nombre, foto, bio, email | Off-chain, en el backend (SQLite hoy; base de producción _pendiente_) |
+| Nombre, foto (URL), bio | Off-chain, en el backend (tabla `profiles`); solo el dueño lo edita, con una firma de su wallet ([0010](decisiones/0010-perfil-off-chain.md)) |
+| Email | Off-chain, en el backend |
 | Mensaje privado, contenido exclusivo | Off-chain, en el backend |
 
 ## Costuras que se rompen en silencio
@@ -80,6 +84,7 @@ Cosas que un lado asume del otro sin que nada lo verifique. Si tocás una, revis
 
 - **Forma de los eventos `tip` y `register`.** El contrato los emite y el indexador del backend (`backend/src/indexer/`) los decodifica. Cambiar un campo, su tipo o los topics deja el muro sin propinas nuevas; el error queda solo en el log del backend.
 - **API del backend.** Los endpoints y la forma de sus respuestas están en [backend/README.md](../backend/README.md); el frontend los consume en `frontend/src/api/`. Cambiar un lado sin el otro rompe la página del creador. La URL va en `VITE_API_URL` (`frontend/src/config.ts`, por defecto `http://localhost:8080`) y el backend solo acepta los orígenes de `ALLOWED_ORIGIN` (CORS).
+- **Mensaje firmado del perfil.** El texto que firma el dueño se arma en dos lados: `profileMessage` en `frontend/src/services/profile.ts` y `signed_message` en `backend/src/modules/creators/profile.rs`. Si difieren en un carácter, toda edición falla con `invalid_signature`.
 - **ID del contrato y red.** El ID vive en dos lugares: `CONTRACT_ID` en `frontend/src/config.ts` (para firmar) y en `backend/src/config.rs` (para indexar), cada uno sobreescribible por variable de entorno. Un redeploy cambia el ID; si uno de los dos sigue apuntando al viejo, las propinas van a un contrato que nadie lee o el muro no las ve. Al redesplegar: actualizar los dos, `START_LEDGER` en `backend/src/config.rs`, regenerar `packages/coffee` y la tabla de abajo.
 - **Retención del RPC.** El RPC de testnet guarda unos 7 días de ledgers. El indexador arranca en `START_LEDGER` (ledger del deploy, en `backend/src/config.rs`) y después sigue desde su cursor guardado. Si el backend arranca por primera vez, o queda apagado, más tiempo que esa ventana, los eventos del hueco se pierden (el log lo avisa).
 - **Precio del creador.** `set_price` no emite evento: el `price` que sirve el backend es el del registro y puede quedar viejo.

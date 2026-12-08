@@ -27,6 +27,7 @@ Qué merece un registro: elegir una librería o un servicio, la forma de los dat
 | [0007](0007-backend-monolito-rust.md) | Backend monolito en Rust (axum + SQLite) que indexa el contrato y guarda lo off-chain; las firmas de usuarios siguen en el navegador | Aceptada |
 | [0008](0008-cavos-kit-para-propinas.md) | Cavos con `@cavos/kit` 0.7.0 fijado, solo para propinar (email o Google); registrar sigue con Freighter | Aceptada (2026-12-07) |
 | [0009](0009-hosting-fly-vercel.md) | Backend en Fly.io (una máquina, SQLite en volumen) y frontend en Vercel desde GitHub; CORS por `ALLOWED_ORIGIN` | Aceptada (2026-12-07) |
+| [0010](0010-perfil-off-chain.md) | Perfil del creador (nombre, bio, foto por URL) en el SQLite del backend; solo el dueño lo edita, con una firma SEP-53 de su wallet | Aceptada (2026-12-07) |
 
 Todas se tomaron el 2026-12-05 salvo que el archivo diga otra cosa.
 
