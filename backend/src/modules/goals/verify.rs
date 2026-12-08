@@ -9,8 +9,8 @@
 //! (`contracts/escrow/src/contract.rs`); its `single-release-main` branch
 //! takes no Trustless Work fee address in `release_funds` and
 //! `resolve_dispute`, its `single-release-develop` branch does, so both
-//! shapes are accepted; when the address is there it must be
-//! [`TRUSTLESS_WORK_FEE_ADDRESS`], the one `main` hard-codes.
+//! shapes are accepted; when the address is there it must match the
+//! network's Trustless Work fee account ([`trustless_work_fee_address`]).
 
 use std::collections::BTreeMap;
 
@@ -18,8 +18,8 @@ use stellar_xdr::{InvokeContractArgs, ScVal, TransactionEnvelope};
 
 use super::escrow::{mismatches, EscrowState, ExpectedEscrow};
 use crate::stellar_tx::{
-    address_value, fee, i128_value, invocation, source_auth_subcalls, source_account, text_value, time_bounds, u32_value,
-    Invocation,
+    address_value, fee, i128_value, invocation, source_account, source_auth_subcalls, text_value, time_bounds,
+    u32_value, Invocation, MAINNET_PASSPHRASE, TESTNET_PASSPHRASE,
 };
 
 /// Highest fee a platform transaction may offer: 10 XLM. A Soroban call to
@@ -27,13 +27,25 @@ use crate::stellar_tx::{
 /// the platform account.
 pub const MAX_PLATFORM_FEE_STROOPS: u32 = 100_000_000;
 
-/// Account that receives Trustless Work's 0.3 % fee. The escrow contract's
-/// `single-release-main` branch hard-codes it in `release_funds` and
-/// `resolve_dispute` (`contracts/escrow/src/core/escrow.rs`, commit
-/// 6e4d40e25057dc51fcffd9c5cbee05eaf369380a, read 2026-12-08); the
-/// `single-release-develop` branch takes it as an argument, which the
-/// platform only signs when it is this same account.
-pub const TRUSTLESS_WORK_FEE_ADDRESS: &str = "GBWWSOATPLIC72ZBOIM7WJCT7VCAHNWW4QUBZ2H4FORMCCIUM5ZVKSZN";
+/// Account that receives Trustless Work's 0.3 % fee on testnet
+/// (`dev.api.trustlesswork.com`, `single-release-develop` contract; verified
+/// against live testnet releases and API XDRs on 2026-12-08).
+pub const TRUSTLESS_WORK_TESTNET_FEE_ADDRESS: &str = "GA6KH5VWPCHBOEF63X57SPX6T4H366YFFKKGCVDBTXT2N7JVL6PJCK7G";
+
+/// Account that receives Trustless Work's 0.3 % fee on mainnet: hard-coded in
+/// `single-release-main` (`contracts/escrow/src/core/escrow.rs`, commit
+/// `6e4d40e25057dc51fcffd9c5cbee05eaf369380a`, read 2026-12-08).
+pub const TRUSTLESS_WORK_MAINNET_FEE_ADDRESS: &str = "GBWWSOATPLIC72ZBOIM7WJCT7VCAHNWW4QUBZ2H4FORMCCIUM5ZVKSZN";
+
+/// Trustless Work's 0.3 % fee account for `network_passphrase`, or `None` on
+/// unknown networks (where transactions carrying a fee address fail closed).
+pub fn trustless_work_fee_address(network_passphrase: &str) -> Option<&'static str> {
+    match network_passphrase {
+        TESTNET_PASSPHRASE => Some(TRUSTLESS_WORK_TESTNET_FEE_ADDRESS),
+        MAINNET_PASSPHRASE => Some(TRUSTLESS_WORK_MAINNET_FEE_ADDRESS),
+        _ => None,
+    }
+}
 
 /// The milestone of every goal's escrow (it has exactly one).
 const MILESTONE_INDEX: u32 = 0;
@@ -43,11 +55,11 @@ const MILESTONE_INDEX: u32 = 0;
 pub enum PlatformCall<'a> {
     /// `approve_milestone(0, approver)`.
     Approve,
-    /// `release_funds(release_signer[, TRUSTLESS_WORK_FEE_ADDRESS])`.
+    /// `release_funds(release_signer[, trustless_work_fee_address])`.
     Release,
     /// `dispute_escrow(signer)`.
     Dispute,
-    /// `resolve_dispute(dispute_resolver[, TRUSTLESS_WORK_FEE_ADDRESS], distributions)`
+    /// `resolve_dispute(dispute_resolver[, trustless_work_fee_address], distributions)`
     /// with exactly these distributions.
     Resolve(&'a [(String, i128)]),
 }
@@ -72,6 +84,7 @@ pub fn check_platform_tx(
     envelope: &TransactionEnvelope,
     signer: &str,
     escrow: &str,
+    fee_address: Option<&str>,
     call: &PlatformCall<'_>,
 ) -> Result<(), String> {
     match source_account(envelope) {
@@ -106,13 +119,14 @@ pub fn check_platform_tx(
     if function != call.function() {
         return Err(format!("it calls {function} instead of {}", call.function()));
     }
-    check_args(target.args.as_slice(), signer, call)?;
+    check_args(target.args.as_slice(), signer, fee_address, call)?;
     check_auth(&invocation)
 }
 
-fn check_args(args: &[ScVal], signer: &str, call: &PlatformCall<'_>) -> Result<(), String> {
+fn check_args(args: &[ScVal], signer: &str, expected_fee: Option<&str>, call: &PlatformCall<'_>) -> Result<(), String> {
     let is_signer = |arg: &ScVal| address_value(arg).as_deref() == Some(signer);
-    let is_fee_address = |arg: &ScVal| address_value(arg).as_deref() == Some(TRUSTLESS_WORK_FEE_ADDRESS);
+    let is_fee_address =
+        |arg: &ScVal| expected_fee.is_some() && address_value(arg).as_deref() == expected_fee;
     let ok = match (call, args) {
         (PlatformCall::Approve, [index, approver]) => u32_value(index) == Some(MILESTONE_INDEX) && is_signer(approver),
         (PlatformCall::Release, [release_signer]) | (PlatformCall::Dispute, [release_signer]) => is_signer(release_signer),
@@ -265,7 +279,7 @@ mod tests {
         address_arg, call_envelope, distributions_arg, i128_arg, invoke_mut, string_arg, symbol, tx_mut, u32_arg,
         with_source_auth,
     };
-    use crate::stellar_tx::{cap_max_time, PlatformKey};
+    use crate::stellar_tx::{cap_max_time, decode_envelope, signature_count, PlatformKey};
 
     const ESCROW: &str = "CDSFQ3FBUTEEJO7B4K7LE4AEPGK2WHSCNUKDSJCEZJHURTTN7JRNXDBG";
     const OTHER_CONTRACT: &str = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
@@ -287,7 +301,14 @@ mod tests {
     }
 
     fn check(envelope: &TransactionEnvelope, signer: &PlatformKey, call: PlatformCall<'_>) -> Result<(), String> {
-        check_platform_tx(envelope, signer.address(), ESCROW, &call)
+        check_platform_tx(envelope, signer.address(), ESCROW, Some(TRUSTLESS_WORK_TESTNET_FEE_ADDRESS), &call)
+    }
+
+    #[test]
+    fn resolves_fee_address_per_network() {
+        assert_eq!(trustless_work_fee_address(TESTNET_PASSPHRASE), Some(TRUSTLESS_WORK_TESTNET_FEE_ADDRESS));
+        assert_eq!(trustless_work_fee_address(MAINNET_PASSPHRASE), Some(TRUSTLESS_WORK_MAINNET_FEE_ADDRESS));
+        assert_eq!(trustless_work_fee_address("Standalone Network ; February 2017"), None);
     }
 
     #[test]
@@ -301,9 +322,41 @@ mod tests {
             &platform,
             ESCROW,
             "release_funds",
-            vec![address_arg(platform.address()), address_arg(TRUSTLESS_WORK_FEE_ADDRESS)],
+            vec![address_arg(platform.address()), address_arg(TRUSTLESS_WORK_TESTNET_FEE_ADDRESS)],
         );
         assert_eq!(check(&release_dev, &platform, PlatformCall::Release), Ok(()));
+        // Mainnet fee address is refused on testnet, and accepted on mainnet.
+        let release_mainnet = platform_tx(
+            &platform,
+            ESCROW,
+            "release_funds",
+            vec![address_arg(platform.address()), address_arg(TRUSTLESS_WORK_MAINNET_FEE_ADDRESS)],
+        );
+        assert!(check(&release_mainnet, &platform, PlatformCall::Release).is_err(), "mainnet fee on testnet");
+        assert_eq!(
+            check_platform_tx(
+                &release_mainnet,
+                platform.address(),
+                ESCROW,
+                Some(TRUSTLESS_WORK_MAINNET_FEE_ADDRESS),
+                &PlatformCall::Release,
+            ),
+            Ok(())
+        );
+        assert!(
+            check_platform_tx(&release_dev, platform.address(), ESCROW, None, &PlatformCall::Release).is_err(),
+            "unknown network fails closed on fee address"
+        );
+        let release_void_fee = platform_tx(
+            &platform,
+            ESCROW,
+            "release_funds",
+            vec![address_arg(platform.address()), ScVal::Void],
+        );
+        assert!(
+            check_platform_tx(&release_void_fee, platform.address(), ESCROW, None, &PlatformCall::Release).is_err(),
+            "None expected fee must not match non-address ScVal"
+        );
         let dispute = platform_tx(&platform, ESCROW, "dispute_escrow", vec![address_arg(platform.address())]);
         assert_eq!(check(&dispute, &platform, PlatformCall::Dispute), Ok(()));
 
@@ -312,9 +365,13 @@ mod tests {
             &resolver,
             ESCROW,
             "resolve_dispute",
-            vec![address_arg(resolver.address()), address_arg(TRUSTLESS_WORK_FEE_ADDRESS), distributions_arg(&plan)],
+            vec![address_arg(resolver.address()), address_arg(TRUSTLESS_WORK_TESTNET_FEE_ADDRESS), distributions_arg(&plan)],
         );
         assert_eq!(check(&resolve, &resolver, PlatformCall::Resolve(&plan)), Ok(()));
+        assert!(
+            check_platform_tx(&resolve, resolver.address(), ESCROW, None, &PlatformCall::Resolve(&plan)).is_err(),
+            "unknown network fails closed on resolve fee address"
+        );
         let resolve_main = platform_tx(
             &resolver,
             ESCROW,
@@ -570,5 +627,89 @@ mod tests {
         );
         let other_fn = call_envelope(&creator, OTHER_CONTRACT, "deploy", vec![address_arg(creator.address())], 1);
         assert!(check_deploy_call(&other_fn, creator.address(), &expected).is_err());
+    }
+
+    /// Real unsigned `release_funds` and `resolve_dispute` XDRs returned by
+    /// `dev.api.trustlesswork.com` on testnet (2026-12-08). Regression test:
+    /// previously `verify.rs` pinned the mainnet fee address (`GBWWSOAT...`),
+    /// so every live testnet release and refund was refused.
+    #[test]
+    fn accepts_real_testnet_release_and_resolve_xdrs() {
+        const REAL_RELEASE_XDR: &str = "\
+AAAAAgAAAAARwXBF/AKl/OJbwPF+pLUtc9L9sNd9K9v6eUON2k/RPAAAhTYAXaXdAAAABQAAAAEAAAAAAAAAAAAAAABrGDl5AAAAAAAAAAEAAAAAAAAAGAAAAAAAAAABfdqIjm98rhdoZ5IMXOOhREVeIq1IFdolcy4HBFABHTQAAAANcmVsZWFzZV9mdW5kcwAAAAAAAAIAAAASAAAAAAAAAAARwXBF/AKl/OJbwPF+pLUtc9L9sNd9K9v6eUON2k/RPAAAABIAAAAAAAAAADyj9rZ4jhcQvt37+T7+nw+/ewUqlGFUYZ3npv01X56RAAAAAQAAAAAAAAAAAAAAAX3aiI5vfK4XaGeSDFzjoURFXiKtSBXaJXMuBwRQAR00AAAADXJlbGVhc2VfZnVuZHMAAAAAAAACAAAAEgAAAAAAAAAAEcFwRfwCpfziW8DxfqS1LXPS/bDXfSvb+nlDjdpP0TwAAAASAAAAAAAAAAA8o/a2eI4XEL7d+/k+/p8Pv3sFKpRhVGGd56b9NV+ekQAAAAAAAAABAAAAAAAAAAMAAAAGAAAAAVBFzV7Acpp2j9WtAlBYUt9PAo3Ogw5axSIJukhIOy8BAAAAFAAAAAEAAAAGAAAAAX3aiI5vfK4XaGeSDFzjoURFXiKtSBXaJXMuBwRQAR00AAAAFAAAAAEAAAAHfD97Kvkq2GCScIsjur+A+eEwjX884YtwO5SZGS7Mk0sAAAAEAAAAAQAAAAA8o/a2eI4XEL7d+/k+/p8Pv3sFKpRhVGGd56b9NV+ekQAAAAFVU0RDAAAAAEI+fQXy7K+/7BkrIVo/G+lq7bjY5wJUq+NBPgIH3layAAAAAQAAAABJRG+k1l796u5+akB5AIeuUWIKNDgEEG6ES4O+li9BWQAAAAFVU0RDAAAAAEI+fQXy7K+/7BkrIVo/G+lq7bjY5wJUq+NBPgIH3layAAAABgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABAAAAABAAAAAgAAAA8AAAAHQmFsYW5jZQAAAAASAAAAAX3aiI5vfK4XaGeSDFzjoURFXiKtSBXaJXMuBwRQAR00AAAAAQAAAAYAAAABfdqIjm98rhdoZ5IMXOOhREVeIq1IFdolcy4HBFABHTQAAAAQAAAAAQAAAAEAAAAPAAAABkVzY3JvdwAAAAAAAQATUwYAAADoAAAGmAAAAAAAAEJoAAAAAA==";
+
+        const REAL_RESOLVE_XDR: &str = "\
+AAAAAgAAAADwgOBmeaMYtDgcVaoasORcAneNZX+Xg3UONlCP9KDBLQAAukUAXaXeAAAAAgAAAAEAAAAAAAAAAAAAAABrGDl6AAAAAAAAAAEAAAAAAAAAGAAAAAAAAAABa7mg97+dlWhZ5vhiQbzHwnPoG5cpr9+DSSN5uH3u7t4AAAAPcmVzb2x2ZV9kaXNwdXRlAAAAAAMAAAASAAAAAAAAAADwgOBmeaMYtDgcVaoasORcAneNZX+Xg3UONlCP9KDBLQAAABIAAAAAAAAAADyj9rZ4jhcQvt37+T7+nw+/ewUqlGFUYZ3npv01X56RAAAAEQAAAAEAAAACAAAAEgAAAAAAAAAAV5A0+qXZTsVOQf41fZ8Zt72LTOpmKQH2LdekTropVOYAAAAKAAAAAAAAAAAAAAAAAExLQAAAABIAAAAAAAAAAGkHOYRGiVWdufOc+1z7AOOxEa1Rd1zKbQq0nDcwrYmwAAAACgAAAAAAAAAAAAAAAACYloAAAAABAAAAAAAAAAAAAAABa7mg97+dlWhZ5vhiQbzHwnPoG5cpr9+DSSN5uH3u7t4AAAAPcmVzb2x2ZV9kaXNwdXRlAAAAAAMAAAASAAAAAAAAAADwgOBmeaMYtDgcVaoasORcAneNZX+Xg3UONlCP9KDBLQAAABIAAAAAAAAAADyj9rZ4jhcQvt37+T7+nw+/ewUqlGFUYZ3npv01X56RAAAAEQAAAAEAAAACAAAAEgAAAAAAAAAAV5A0+qXZTsVOQf41fZ8Zt72LTOpmKQH2LdekTropVOYAAAAKAAAAAAAAAAAAAAAAAExLQAAAABIAAAAAAAAAAGkHOYRGiVWdufOc+1z7AOOxEa1Rd1zKbQq0nDcwrYmwAAAACgAAAAAAAAAAAAAAAACYloAAAAAAAAAAAQAAAAAAAAADAAAABgAAAAFQRc1ewHKado/VrQJQWFLfTwKNzoMOWsUiCbpISDsvAQAAABQAAAABAAAABgAAAAFruaD3v52VaFnm+GJBvMfCc+gblymv34NJI3m4fe7u3gAAABQAAAABAAAAB3w/eyr5KthgknCLI7q/gPnhMI1/POGLcDuUmRkuzJNLAAAABQAAAAEAAAAAPKP2tniOFxC+3fv5Pv6fD797BSqUYVRhneem/TVfnpEAAAABVVNEQwAAAABCPn0F8uyvv+wZKyFaPxvpau242OcCVKvjQT4CB95WsgAAAAEAAAAAV5A0+qXZTsVOQf41fZ8Zt72LTOpmKQH2LdekTropVOYAAAABVVNEQwAAAABCPn0F8uyvv+wZKyFaPxvpau242OcCVKvjQT4CB95WsgAAAAEAAAAAaQc5hEaJVZ2585z7XPsA47ERrVF3XMptCrScNzCtibAAAAABVVNEQwAAAABCPn0F8uyvv+wZKyFaPxvpau242OcCVKvjQT4CB95WsgAAAAYAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAAQAAAAAQAAAAIAAAAPAAAAB0JhbGFuY2UAAAAAEgAAAAFruaD3v52VaFnm+GJBvMfCc+gblymv34NJI3m4fe7u3gAAAAEAAAAGAAAAAWu5oPe/nZVoWeb4YkG8x8Jz6BuXKa/fg0kjebh97u7eAAAAEAAAAAEAAAABAAAADwAAAAZFc2Nyb3cAAAAAAAEAGHPyAAABXAAABwAAAAAAAABc7wAAAAA=";
+
+        let release = decode_envelope(REAL_RELEASE_XDR).expect("decode real release XDR");
+        assert_eq!(signature_count(&release), 0, "fixture must be unsigned");
+        let platform = "GAI4C4CF7QBKL7HCLPAPC7VEWUWXHUX5WDLX2K637J4UHDO2J7ITZPQE";
+        let release_escrow = "CB65VCEON56K4F3IM6JAYXHDUFCEKXRCVVEBLWRFOMXAOBCQAEOTJGMI";
+        assert_eq!(
+            check_platform_tx(
+                &release,
+                platform,
+                release_escrow,
+                trustless_work_fee_address(TESTNET_PASSPHRASE),
+                &PlatformCall::Release,
+            ),
+            Ok(())
+        );
+        assert!(
+            check_platform_tx(
+                &release,
+                platform,
+                release_escrow,
+                trustless_work_fee_address(MAINNET_PASSPHRASE),
+                &PlatformCall::Release,
+            )
+            .is_err(),
+            "testnet release must not pass mainnet fee check"
+        );
+
+        let resolve = decode_envelope(REAL_RESOLVE_XDR).expect("decode real resolve XDR");
+        assert_eq!(signature_count(&resolve), 0, "fixture must be unsigned");
+        let resolver = "GDYIBYDGPGRRRNBYDRK2UGVQ4ROAE54NMV7ZPA3VBY3FBD7UUDAS36HU";
+        let resolve_escrow = "CBV3TIHXX6OZK2CZ434GEQN4Y7BHH2A3S4U27X4DJERXTOD553XN5YPF";
+        let plan = vec![
+            ("GBLZANH2UXMU5RKOIH7DK7M7DG333C2M5JTCSAPWFXL2ITV2FFKON6AL".to_string(), 5_000_000),
+            ("GBUQOOMEI2EVLHNZ6OOPWXH3ADR3CENNKF3VZSTNBK2JYNZQVWE3AAYV".to_string(), 10_000_000),
+        ];
+        assert_eq!(
+            check_platform_tx(
+                &resolve,
+                resolver,
+                resolve_escrow,
+                trustless_work_fee_address(TESTNET_PASSPHRASE),
+                &PlatformCall::Resolve(&plan),
+            ),
+            Ok(())
+        );
+        assert!(
+            check_platform_tx(
+                &resolve,
+                resolver,
+                resolve_escrow,
+                trustless_work_fee_address(MAINNET_PASSPHRASE),
+                &PlatformCall::Resolve(&plan),
+            )
+            .is_err(),
+            "testnet resolve must not pass mainnet fee check"
+        );
+        let wrong_plan = vec![
+            ("GBLZANH2UXMU5RKOIH7DK7M7DG333C2M5JTCSAPWFXL2ITV2FFKON6AL".to_string(), 5_000_001),
+            ("GBUQOOMEI2EVLHNZ6OOPWXH3ADR3CENNKF3VZSTNBK2JYNZQVWE3AAYV".to_string(), 10_000_000),
+        ];
+        assert!(
+            check_platform_tx(
+                &resolve,
+                resolver,
+                resolve_escrow,
+                trustless_work_fee_address(TESTNET_PASSPHRASE),
+                &PlatformCall::Resolve(&wrong_plan),
+            )
+            .is_err(),
+            "altered distribution must fail"
+        );
     }
 }

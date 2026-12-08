@@ -17,11 +17,12 @@ use crate::stellar_tx::{
     address_value, fee, i128_value, invocation, source_account, source_auth_subcalls, time_bounds, Invocation,
 };
 
-/// Highest network fee a rewards transaction may offer: 1 XLM, the rewards'
-/// own cap (not the goals' 10 XLM). A vault deploy or an issue costs a
-/// fraction of that; every credential is paid by the issuer, so a fee above
-/// it would only drain the account faster.
-pub const MAX_NETWORK_FEE_STROOPS: u32 = 10_000_000;
+/// Highest network fee a rewards transaction may offer: 3 XLM, the rewards'
+/// own cap (not the goals' 10 XLM). On testnet, `deploy_sponsored` asks ~0.57
+/// XLM and `issue` asks ~1.0 XLM because Soroban persistent storage rent for
+/// the encrypted VC is ~0.95-1.0 XLM; 3 XLM leaves headroom for rent and
+/// inclusion-fee fluctuations while staying well under the 5 XLM issuance fee.
+pub const MAX_NETWORK_FEE_STROOPS: u32 = 30_000_000;
 
 /// Highest issuance fee the issuer lets a vault transfer: 5 XLM, the
 /// factory's standard fee on testnet (`quote_fee`, read 2026-12-08). If ACTA
@@ -196,7 +197,7 @@ mod tests {
     use crate::stellar_tx::test_support::{
         address_arg, call_envelope, i128_arg, invoke_mut, string_arg, tx_mut, with_source_auth,
     };
-    use crate::stellar_tx::{cap_max_time, native_asset_contract, network_id, PlatformKey, TESTNET_PASSPHRASE};
+    use crate::stellar_tx::{cap_max_time, decode_envelope, native_asset_contract, network_id, signature_count, PlatformKey, TESTNET_PASSPHRASE};
 
     const FACTORY: &str = "CDRFQRIP4FA3WMPWCSAM3XEY6EM6EGKRYZRSCSVZ5NHCF6AGEVR2XEPQ";
     const VAULT: &str = "CDAKT2LTVZT7SUOXGCJEP3O67JCQFBR77KMLFG3AEF43L6ZPKYLK7FJ5";
@@ -423,15 +424,17 @@ mod tests {
         let mut expensive = issue(&issuer);
         tx_mut(&mut expensive).fee = MAX_NETWORK_FEE_STROOPS + 1;
         assert!(check_issue_tx(&expensive, &issuer).is_err(), "network fee");
-        // More than 1 XLM is refused, for the deploy too.
-        tx_mut(&mut expensive).fee = 10_000_001;
-        assert!(check_issue_tx(&expensive, &issuer).is_err(), "network fee above 1 XLM");
+        // Observed real ACTA `issue` fee on testnet (~1.004 XLM) and the 3 XLM cap pass; above 3 XLM is refused.
+        tx_mut(&mut expensive).fee = 10_038_911;
+        assert_eq!(check_issue_tx(&expensive, &issuer), Ok(()), "observed ~1.004 XLM issue fee");
+        tx_mut(&mut expensive).fee = MAX_NETWORK_FEE_STROOPS;
+        assert_eq!(check_issue_tx(&expensive, &issuer), Ok(()), "3 XLM issue fee is fine");
         let owner = key(5);
         let mut deploy_fee = deploy(&issuer, owner.address());
-        tx_mut(&mut deploy_fee).fee = 10_000_001;
-        assert!(check_deploy(&deploy_fee, &issuer, owner.address()).is_err(), "deploy fee above 1 XLM");
-        tx_mut(&mut deploy_fee).fee = 10_000_000;
-        assert_eq!(check_deploy(&deploy_fee, &issuer, owner.address()), Ok(()), "1 XLM is fine");
+        tx_mut(&mut deploy_fee).fee = MAX_NETWORK_FEE_STROOPS + 1;
+        assert!(check_deploy(&deploy_fee, &issuer, owner.address()).is_err(), "deploy fee above 3 XLM");
+        tx_mut(&mut deploy_fee).fee = MAX_NETWORK_FEE_STROOPS;
+        assert_eq!(check_deploy(&deploy_fee, &issuer, owner.address()), Ok(()), "3 XLM deploy fee is fine");
 
         let mut forever = issue(&issuer);
         tx_mut(&mut forever).cond = Preconditions::Time(TimeBounds {
@@ -483,5 +486,29 @@ mod tests {
         .try_into()
         .expect("auth");
         assert!(check_issue_tx(&other_address_auth, &issuer).is_err(), "auth by another address");
+    }
+
+    /// Real unsigned `issue` XDR returned by `sandbox-api.acta.build` on
+    /// testnet (2026-12-08) with network fee 10,038,911 stroops (~1.004 XLM)
+    /// and a 5 XLM issuance fee transfer. Regression test: the old 1 XLM cap
+    /// rejected live ACTA issuances.
+    #[test]
+    fn accepts_real_testnet_issue_xdr() {
+        const REAL_ACTA_ISSUE_XDR: &str = "\
+AAAAAgAAAACtcEC6wAMrEsoqwnD84Pmu10h74xjbFRA0uJPn/+ntYgCZLn8AXalzAAAAAgAAAAEAAAAAAAAAAAAAAABrGDlUAAAAAAAAAAEAAAAAAAAAGAAAAAAAAAABL+KBusSp/FWMVtBAo8oPQe3oMvRR2tIv8of6ARBZg7QAAAAFaXNzdWUAAAAAAAAFAAAADgAAADxzdXAtR0RKQ1dJWUhESkdBTEpEU1FBVVVOV0RVNDdZNFA3NDNOUkRTU05XTUFSWlNFMlVCRUpLSjJMNjcAAAAOAAAB4GFjdjI6RzBUZldGS0dkRXdaUFppaGJGMkRDVkpfV09fNlVqWmtCZUVZcWdIMUlYMEZiYlJPN0Y5aFJSNHhLRktFeC15TnBEN2ZwVjVrSmZ1Umg2NzZsa2NJZVdCVTZKc0NtWDJtUjZKek0tVEJQV2xzenJvSElVcWxGd0sxVlU5ZWNHOXhnT2xGYWdfVi1WSFhGU28wMGJDdEN4a19KeDdlLUZtWDlrWUJieUNKb1RTQkI1WTkzWVVQd1RBMjlqYlZfQ1I5S0djcDFkRnhKdHhkVGxmVG9wRWhqTnBwbXpaUHY3RnFFVVVYMmFwZ2xwUE1taHJXNnctZC11T0E4aDkyNkNUaEs0dXRKTmlXcGRwaWhiQUlYNmdldTBvSkZiRl9JeF94VmZDZDNPVUVDWnNTQ180MHdJWHhnQkNMdWl5cEh5cXhNU0c4LVBURTZFSk9kbkhPS3c0S1k5UFpRMDRha3hzQWZONzA5ZWxCbGNRcmEwY2gxSUd5dU9oSEcwWkRIMEszOWZfcWhLZGN0eTZtb0xyY3JuT1lVcU9ONFo1TkFZNTNpUzIydDRlNDlPMXpyRXV6RFJaUmZaVHpKdkJYY2pPWmtBVUg2ZXh2SENVWmRzNTNlLXJVM2k2SGVBWQAAABIAAAABL+KBusSp/FWMVtBAo8oPQe3oMvRR2tIv8of6ARBZg7QAAAASAAAAAAAAAACtcEC6wAMrEsoqwnD84Pmu10h74xjbFRA0uJPn/+ntYgAAAA4AAAAuZGlkOnN0ZWxsYXI6dGVzdG5ldDppZWd3cGlkcXdyaGVsbXhwaWtoZ3NpbWs3cQAAAAAAAQAAAAAAAAAAAAAAAS/igbrEqfxVjFbQQKPKD0Ht6DL0UdrSL/KH+gEQWYO0AAAABWlzc3VlAAAAAAAABQAAAA4AAAA8c3VwLUdESkNXSVlIREpHQUxKRFNRQVVVTldEVTQ3WTRQNzQzTlJEU1NOV01BUlpTRTJVQkVKS0oyTDY3AAAADgAAAeBhY3YyOkcwVGZXRktHZEV3WlBaaWhiRjJEQ1ZKX1dPXzZValprQmVFWXFnSDFJWDBGYmJSTzdGOWhSUjR4S0ZLRXgteU5wRDdmcFY1a0pmdVJoNjc2bGtjSWVXQlU2SnNDbVgybVI2SnpNLVRCUFdsc3pyb0hJVXFsRndLMVZVOWVjRzl4Z09sRmFnX1YtVkhYRlNvMDBiQ3RDeGtfSng3ZS1GbVg5a1lCYnlDSm9UU0JCNVk5M1lVUHdUQTI5amJWX0NSOUtHY3AxZEZ4SnR4ZFRsZlRvcEVoak5wcG16WlB2N0ZxRVVVWDJhcGdscFBNbWhyVzZ3LWQtdU9BOGg5MjZDVGhLNHV0Sk5pV3BkcGloYkFJWDZnZXUwb0pGYkZfSXhfeFZmQ2QzT1VFQ1pzU0NfNDB3SVh4Z0JDTHVpeXBIeXF4TVNHOC1QVEU2RUpPZG5IT0t3NEtZOVBaUTA0YWt4c0FmTjcwOWVsQmxjUXJhMGNoMUlHeXVPaEhHMFpESDBLMzlmX3FoS2RjdHk2bW9McmNybk9ZVXFPTjRaNU5BWTUzaVMyMnQ0ZTQ5TzF6ckV1ekRSWlJmWlR6SnZCWGNqT1prQVVINmV4dkhDVVpkczUzZS1yVTNpNkhlQVkAAAASAAAAAS/igbrEqfxVjFbQQKPKD0Ht6DL0UdrSL/KH+gEQWYO0AAAAEgAAAAAAAAAArXBAusADKxLKKsJw/OD5rtdIe+MY2xUQNLiT5//p7WIAAAAOAAAALmRpZDpzdGVsbGFyOnRlc3RuZXQ6aWVnd3BpZHF3cmhlbG14cGlraGdzaW1rN3EAAAAAAAEAAAAAAAAAAdeSi3LCcDzP6vfrn/TvTVBKVai5efybRQ6iyEK00c5hAAAACHRyYW5zZmVyAAAAAwAAABIAAAAAAAAAAK1wQLrAAysSyirCcPzg+a7XSHvjGNsVEDS4k+f/6e1iAAAAEgAAAAAAAAAAH/BQ2NQ01SDp1dmQGqcf1DLqgKEfcnTxuv4XXjYZ7nMAAAAKAAAAAAAAAAAAAAAAAvrwgAAAAAAAAAABAAAAAAAAAA0AAAAGAAAAAS/igbrEqfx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";
+
+        let envelope = decode_envelope(REAL_ACTA_ISSUE_XDR).expect("decode real ACTA XDR");
+        assert_eq!(signature_count(&envelope), 0, "fixture must be unsigned");
+        assert_eq!(fee(&envelope), Some(10_038_911));
+        let token = xlm();
+        let expected = ExpectedIssue {
+            issuer: "GCWXAQF2YABSWEWKFLBHB7HA7GXNOSD34MMNWFIQGS4JHZ775HWWE75S",
+            issuer_did: "did:stellar:testnet:iegwpidqwrhelmxpikhgsimk7q",
+            vault: "CAX6FAN2YSU7YVMMK3IEBI6KB5A632BS6RI5VURP6KD7UAIQLGB3JQHZ",
+            vc_id: "sup-GDJCWIYHDJGALJDSQAUUNWDU47Y4P743NRDSSNWMARZSE2UBEJKJ2L67",
+            fee_token: &token,
+            expires_by: 1_796_749_652,
+        };
+        assert_eq!(check_issue(&envelope, &expected), Ok(()));
     }
 }

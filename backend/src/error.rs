@@ -30,8 +30,8 @@ pub enum ApiError {
     InvalidQuery(String),
     #[error("invalid profile: {0}")]
     InvalidProfile(String),
-    /// The signature is malformed or not from the creator's wallet.
-    #[error("the signature does not match the creator's wallet")]
+    /// The signature is malformed or does not match the wallet.
+    #[error("the signature does not match the wallet")]
     InvalidSignature,
     /// Signed too long ago (or in the future), or not newer than the saved update.
     #[error("stale signature: {0}")]

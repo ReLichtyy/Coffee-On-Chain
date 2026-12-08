@@ -23,6 +23,8 @@ use thiserror::Error;
 
 /// Passphrase of the Stellar test network (docs/decisiones/0001).
 pub const TESTNET_PASSPHRASE: &str = "Test SDF Network ; September 2015";
+/// Passphrase of the Stellar public network.
+pub const MAINNET_PASSPHRASE: &str = "Public Global Stellar Network ; September 2015";
 
 /// Largest XDR the backend decodes. A Soroban transaction with its footprint
 /// and auth is a few KB; the HTTP body limit is the first guard.
@@ -681,7 +683,7 @@ mod tests {
         wallet.sign(&mut signed, id).expect("sign");
         assert!(signed_by(&signed, wallet.address(), id));
         // For another network, or by another account: not the wallet's.
-        assert!(!signed_by(&signed, wallet.address(), network_id("Public Global Stellar Network ; September 2015")));
+        assert!(!signed_by(&signed, wallet.address(), network_id(MAINNET_PASSPHRASE)));
         let mut by_other = unsigned.clone();
         key(8).sign(&mut by_other, id).expect("sign");
         assert!(!signed_by(&by_other, wallet.address(), id));
@@ -765,7 +767,7 @@ mod tests {
             Some("CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA")
         );
         assert_ne!(
-            asset_contract("USDC", issuer, network_id("Public Global Stellar Network ; September 2015")).as_deref(),
+            asset_contract("USDC", issuer, network_id(MAINNET_PASSPHRASE)).as_deref(),
             Some("CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA")
         );
         assert_eq!(asset_contract("", issuer, network_id(TESTNET_PASSPHRASE)), None);

@@ -90,6 +90,8 @@ pub struct Runtime<T, X> {
     pub usdc_issuer: String,
     /// USDC's token contract (`C...`) on this network, derived from the issuer.
     pub usdc_token: String,
+    /// Trustless Work's 0.3 % fee account on this network, if known.
+    tw_fee_address: Option<&'static str>,
     network_id: [u8; 32],
 }
 
@@ -106,6 +108,7 @@ impl<T, X> Runtime<T, X> {
         let network_id = network_id(&network_passphrase);
         let usdc_token = asset_contract(USDC_CODE, &usdc_issuer, network_id)
             .ok_or_else(|| format!("USDC_ISSUER {usdc_issuer:?} is not a valid asset issuer"))?;
+        let tw_fee_address = verify::trustless_work_fee_address(&network_passphrase);
         Ok(Self {
             tw,
             chain,
@@ -114,6 +117,7 @@ impl<T, X> Runtime<T, X> {
             network_passphrase,
             usdc_issuer,
             usdc_token,
+            tw_fee_address,
             network_id,
         })
     }
@@ -998,7 +1002,7 @@ impl<R: GoalRepository, C: CreatorRepository, T: TwApi, X: Chain> GoalService<R,
         let expiry = u64::try_from(now.saturating_add(PLATFORM_TX_TTL_SECS)).unwrap_or(0);
         cap_max_time(&mut envelope, expiry)
             .map_err(|e| ApiError::TrustlessWork(format!("returned a {} transaction that {e}", step.as_str())))?;
-        if let Err(problem) = verify::check_platform_tx(&envelope, key.address(), escrow, call) {
+        if let Err(problem) = verify::check_platform_tx(&envelope, key.address(), escrow, rt.tw_fee_address, call) {
             tracing::error!(goal = goal.id, step = step.as_str(), %problem, "refused to sign a Trustless Work transaction");
             return Err(ApiError::TrustlessWork(format!(
                 "returned a {} transaction the platform does not sign: {problem}",
@@ -1301,7 +1305,7 @@ mod tests {
         address_arg, call_envelope, deploy_return, distributions_arg, i128_arg, string_arg, symbol, u32_arg,
         with_source_auth,
     };
-    use crate::modules::goals::verify::TRUSTLESS_WORK_FEE_ADDRESS;
+    use crate::modules::goals::verify::TRUSTLESS_WORK_TESTNET_FEE_ADDRESS;
     use crate::stellar_tx::TESTNET_PASSPHRASE;
 
     type Service = GoalService<SqliteGoalRepository, SqliteCreatorRepository, MockTw, MockChain>;
@@ -1397,7 +1401,7 @@ mod tests {
                 &self.platform,
                 ESCROW,
                 "release_funds",
-                vec![address_arg(self.platform.address()), address_arg(TRUSTLESS_WORK_FEE_ADDRESS)],
+                vec![address_arg(self.platform.address()), address_arg(TRUSTLESS_WORK_TESTNET_FEE_ADDRESS)],
                 seq,
             ))
         }
@@ -1417,7 +1421,7 @@ mod tests {
                 &self.resolver,
                 ESCROW,
                 "resolve_dispute",
-                vec![address_arg(self.resolver.address()), address_arg(TRUSTLESS_WORK_FEE_ADDRESS), distributions_arg(plan)],
+                vec![address_arg(self.resolver.address()), address_arg(TRUSTLESS_WORK_TESTNET_FEE_ADDRESS), distributions_arg(plan)],
                 seq,
             ))
         }
@@ -2832,5 +2836,55 @@ mod tests {
         assert_eq!(usdc_text(25_000_000), "2.50");
         assert_eq!(usdc_text(100_000), "0.01");
         assert_eq!(usdc_text(0), "0.00");
+    }
+
+    /// A goal already marked `completed` before its deadline must still release
+    /// even if the release step runs after the deadline has passed (never
+    /// expired or refunded).
+    #[tokio::test]
+    async fn completed_goal_still_releases_after_deadline_passed() {
+        let w = world().await;
+        let goal_id = w.active_goal(2 * USDC).await;
+        let bob = key(4);
+        w.contribute(goal_id, &bob, 2 * USDC, 10).await.expect("contribute");
+
+        // Creator marks completed before deadline; approve succeeds, then release fails.
+        let complete = w.prepare_complete(goal_id, 11).await;
+        w.chain().script(w.prepared_hash(&complete), vec![TxStatus::NotFound, TxStatus::Success { return_value: None }]);
+        w.queue_sent();
+        w.chain().set_escrow(ESCROW, w.escrow_for(goal_id, 2 * USDC).await);
+        let approve = w.approve_tx(20);
+        w.queue_xdr(&approve);
+        w.queue_sent();
+        w.chain().script(w.platform_hash(&approve, NOW + 5), vec![TxStatus::NotFound, TxStatus::Success { return_value: None }]);
+        // Release fails on the initial submit (simulating the previous fee-address bug).
+        w.tw().push(Err(TwError::Transport("refused before fix".into())));
+        let view = w
+            .service
+            .submit(&complete.transaction_id, &w.sign_prepared(&w.creator, &complete), NOW + 5)
+            .await
+            .expect("submit complete");
+        assert_eq!(view.status, "completed");
+
+        // Now the deadline has passed (and the retry backoff is over): the worker
+        // must NOT expire the completed goal, and must finish releasing it.
+        let after_deadline = EXPIRES + STEP_RETRY_MAX_SECS + 10;
+        let mut escrow = w.escrow_for(goal_id, 2 * USDC).await;
+        escrow.escrow.milestones_approved = vec![true];
+        w.chain().set_escrow(ESCROW, escrow);
+        let release = w.release_tx(21);
+        w.queue_xdr(&release);
+        w.queue_sent();
+        w.chain().script(
+            w.platform_hash(&release, after_deadline),
+            vec![TxStatus::NotFound, TxStatus::Success { return_value: None }],
+        );
+
+        w.service.tick(after_deadline).await;
+
+        let final_goal = w.service.by_id(goal_id).await.expect("goal");
+        assert_eq!(final_goal.status, "released");
+        assert!(final_goal.release_tx_hash.is_some());
+        assert!(final_goal.refund_tx_hash.is_none());
     }
 }

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use stellar_xdr::{Limits, ScAddress, ScVal, WriteXdr};
 
 use crate::keccak::keccak256;
-use crate::stellar_tx::{deployed_contract_id, TESTNET_PASSPHRASE};
+use crate::stellar_tx::{deployed_contract_id, MAINNET_PASSPHRASE, TESTNET_PASSPHRASE};
 
 /// Prefix of every credential id: `sup-<creator's G...>`. One credential per
 /// creator in each supporter's vault (the vault refuses a repeated id).
@@ -16,9 +16,6 @@ const CREDENTIAL_TYPE: &str = "CoffeeOnChainSupporter";
 
 /// First line of the message a supporter signs to read the exclusive content.
 const ACCESS_TITLE: &str = "CoffeeOnChain exclusive access";
-
-/// Passphrase of Stellar's public network.
-const MAINNET_PASSPHRASE: &str = "Public Global Stellar Network ; September 2015";
 
 /// Network segment of the DIDs (`did:pkh:stellar:<network>:G...`). ACTA
 /// uses `testnet` and `mainnet`; `None` for any other network, where
