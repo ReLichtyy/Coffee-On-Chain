@@ -14,6 +14,9 @@ kill_timeout = '30s'
 [env]
   DATABASE_URL = 'sqlite:///data/coffee.db'
   PORT = '8080'
+  # Exact production origin (comma separated, no trailing slash). Vercel preview
+  # deploys get their own URL per deploy and are not allowed on purpose.
+  ALLOWED_ORIGIN = 'https://coffee-on-chain.vercel.app'
 
 [[mounts]]
   source = 'coffee_data'

@@ -58,7 +58,7 @@ curl https://coffeeonchain-api.fly.dev/health
 
 Si `fly launch` cambia el nombre de la app, la URL pasa a ser `https://<nombre>.fly.dev`.
 
-Cuando el frontend tenga dominio en Vercel, descomentá `ALLOWED_ORIGIN` en `[env]` de `fly.toml` con ese origen exacto (por ejemplo `https://<proyecto>.vercel.app`, sin barra final; varios separados por coma) y corré `fly deploy` otra vez. No es secreto. Sin eso, el navegador bloquea las lecturas por CORS.
+`ALLOWED_ORIGIN` en `[env]` de `fly.toml` tiene el origen exacto del frontend en Vercel, `https://coffee-on-chain.vercel.app` (sin barra final; varios separados por coma). Si el dominio cambia, actualizalo y corré `fly deploy` otra vez. No es secreto. Sin eso, el navegador bloquea las lecturas por CORS.
 
 Después:
 

@@ -55,7 +55,7 @@ Variables de entorno (Production y Preview). Vite las mete en el build, así que
 - `VITE_CAVOS_APP_ID`: App ID de Cavos (es público). Opcional; sin ella solo hay wallets de navegador.
 - `VITE_CONTRACT_ID`: solo si se usa otro contrato que el de `src/config.ts`.
 
-Con el dominio de Vercel ya asignado:
+Producción: https://coffee-on-chain.vercel.app (backend en https://coffeeonchain-api.fly.dev, ver [0009](../docs/decisiones/0009-hosting-fly-vercel.md)). Con el dominio de Vercel ya asignado:
 
 1. Backend: poner ese origen en `ALLOWED_ORIGIN` de `backend/fly.toml` y `fly deploy` (ver "Despliegue" en `backend/README.md`). Sin eso, el navegador bloquea las lecturas por CORS.
 2. Cavos: agregar el dominio a los orígenes permitidos y `https://<dominio>/auth/callback` como callback URL exacta (ver arriba).
