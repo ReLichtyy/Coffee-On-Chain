@@ -8,7 +8,7 @@ Estado: **MVP del hackathon en construcción**. Hoy existen:
 - El frontend (`/`, `/crear`, `/:usuario`), que firma con Stellar Wallets Kit o propina con Cavos, y lee del backend. Todavía sin publicar.
 - El backend (`backend/`): indexador y API de lectura escritos, todavía sin compilar ni probar.
 
-Cavos está integrado solo para propinar ([0008](decisiones/0008-cavos-kit-para-propinas.md)); ACTA y Trustless Work todavía no. Lo marcado como _pendiente_ no está decidido; cuando se decida, va como un registro nuevo en [decisiones/](decisiones/README.md) y se actualiza acá.
+Cavos está integrado solo para propinar ([0008](decisiones/0008-cavos-kit-para-propinas.md)). Trustless Work tiene el backend listo (módulo `goals`, [0011](decisiones/0011-metas-trustless-work.md)) y le falta el frontend. ACTA todavía no. Lo marcado como _pendiente_ no está decidido; cuando se decida, va como un registro nuevo en [decisiones/](decisiones/README.md) y se actualiza acá.
 
 ## Topología
 
@@ -42,7 +42,7 @@ Cavos está integrado solo para propinar ([0008](decisiones/0008-cavos-kit-para-
                                   al aprobar el hito
 ```
 
-Quién firma ([0007](decisiones/0007-backend-monolito-rust.md)): lo que hace una persona (registrarse, propinar, aportar a una meta) lo firma su wallet en el navegador; el backend nunca firma por un usuario. Las acciones de plataforma (emitir la credencial, aprobar o liberar una meta) las firmará el backend con una secret de plataforma en `.env`. ACTA, Trustless Work y la secret de plataforma todavía no están integrados.
+Quién firma ([0007](decisiones/0007-backend-monolito-rust.md)): lo que hace una persona (registrarse, propinar, aportar a una meta) lo firma su wallet en el navegador; el backend nunca firma por un usuario. Las acciones de plataforma las firma el backend con claves que viven solo en sus secretos: aprobar y liberar una meta, abrir su disputa (`PLATFORM_SECRET`) y resolverla devolviendo los aportes (`DISPUTE_RESOLVER_SECRET`), ver [0011](decisiones/0011-metas-trustless-work.md). Emitir la credencial de ACTA todavía no está integrado.
 
 ## Los cuatro flujos
 
@@ -64,7 +64,12 @@ Al juntar X cafecitos con un creador, quien apoya recibe una credencial verifica
 
 ### 4. Trustless Work: metas con garantía
 
-El creador crea una meta con un hito. Los aportes a esa meta van a un escrow de Trustless Work (no a nuestro contrato) y se liberan al creador cuando el hito se aprueba; si no se cumple, vuelven a quienes aportaron. Es la única excepción a "el dinero va directo" ([0005](decisiones/0005-metas-en-escrow-propinas-directas.md)). El backend (módulo `goals`, todavía vacío) habla con la API de Trustless Work: el aporte de una persona vuelve como XDR sin firmar que firma su wallet; aprobar o liberar la meta lo firma el backend.
+El creador crea una meta con un hito. Los aportes a esa meta van a un escrow de Trustless Work (no a nuestro contrato) y se liberan al creador cuando el hito se aprueba; si no se cumple, vuelven a quienes aportaron. Es la única excepción a "el dinero va directo" ([0005](decisiones/0005-metas-en-escrow-propinas-directas.md)). Detalle en [0011](decisiones/0011-metas-trustless-work.md):
+
+- Un escrow **single-release** por meta, con un hito. Roles: el creador es `serviceProvider` y `receiver`; la cuenta de plataforma es `approver`, `releaseSigner` y `platformAddress`; una segunda cuenta de plataforma es `disputeResolver` (el contrato no deja que quien resuelve abra la disputa).
+- El backend (módulo `goals`) es el único que habla con la API de Trustless Work (la API key nunca llega al navegador). Para crear la meta, aportar o marcarla cumplida, arma la transacción y la devuelve sin firmar; la wallet de la persona (Freighter) la firma; el backend comprueba que sea la misma transacción, la envía con `/helper/send-transaction` y la confirma en el RPC de Stellar antes de registrarla en SQLite.
+- Meta cumplida: el backend aprueba el hito y libera los fondos al creador. Meta vencida con aportes: su worker abre la disputa y la resuelve con una distribución por aportante, y el escrow devuelve el USDC directo a cada wallet.
+- La base guarda qué escrow es de qué creador, los aportes (wallet, monto, hash) y qué pasos de plataforma ya corrieron; el dinero está en el escrow, on-chain.
 
 ## Qué va on-chain y qué no
 
@@ -89,7 +94,9 @@ Cosas que un lado asume del otro sin que nada lo verifique. Si tocás una, revis
 - **Retención del RPC.** El RPC de testnet guarda unos 7 días de ledgers. El indexador arranca en `START_LEDGER` (ledger del deploy, en `backend/src/config.rs`) y después sigue desde su cursor guardado. Si el backend arranca por primera vez, o queda apagado, más tiempo que esa ventana, los eventos del hueco se pierden (el log lo avisa).
 - **Precio del creador.** `set_price` no emite evento: el `price` que sirve el backend es el del registro y puede quedar viejo.
 - **Contrato del USDC.** USDC de testnet y de mainnet son activos distintos (emisores distintos). Va por configuración, nunca escrito en el código.
-- **Quién firma el XDR de Trustless Work.** El aporte a una meta llega como XDR sin firmar que firma la wallet de la persona. Está sin confirmar que la wallet embebida de Cavos pueda firmar XDR de terceros. Si no puede, esos aportes se firman con Freighter y la demo tiene que mostrar ese camino. Ver [plan de entrega](plan-entrega-2026-12.md).
+- **Quién firma el XDR de Trustless Work.** Crear la meta, aportar y marcarla cumplida llegan como XDR sin firmar que firma la wallet de la persona y vuelve a `POST /api/goal-transactions/{id}`. Está sin confirmar que la wallet embebida de Cavos pueda firmar XDR de terceros, así que las metas se firman con Freighter ([0011](decisiones/0011-metas-trustless-work.md)).
+- **Saldo del escrow frente a los aportes registrados.** Devolver los aportes exige que la distribución sume el saldo exacto del escrow. Si alguien manda su XDR firmado directo a la red, sin pasar por el backend, el aporte no queda registrado y la devolución falla (la meta queda en `refunding` con el error en el log).
+- **USDC del escrow.** El emisor que el backend manda a Trustless Work (`USDC_ISSUER` en `backend/src/config.rs`) tiene que ser el mismo con el que pagan las wallets (`USDC_ISSUER` en `frontend/src/config.ts`).
 - **Umbral de la credencial.** "X cafecitos" se cuenta desde los eventos del contrato; el módulo `rewards` del backend (que emite la credencial de ACTA) y el muro tienen que contar igual (mismo creador, mismo activo, misma red).
 
 ## Dónde está desplegado
