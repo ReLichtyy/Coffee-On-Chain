@@ -4,7 +4,7 @@ import { LobstrModule } from '@creit.tech/stellar-wallets-kit/modules/lobstr'
 import { xBullModule } from '@creit.tech/stellar-wallets-kit/modules/xbull'
 import { ALBEDO_ID, AlbedoModule } from '@creit.tech/stellar-wallets-kit/modules/albedo'
 import { NETWORK_PASSPHRASE } from '../config'
-import { SignMessageError } from './types'
+import { isWalletRejection, SignMessageError, walletErrorText } from './types'
 import type { Wallet } from './types'
 
 // Browser wallets (SEP-43) through Stellar Wallets Kit.
@@ -47,14 +47,10 @@ export const extensionSession = {
   },
 }
 
-/** The kit rejects with plain `{ code, message }` objects, not `Error`s. */
-function kitError(err: unknown): { code?: number; message: string } {
-  if (err instanceof Error) return { message: err.message }
-  if (typeof err === 'object' && err !== null) {
-    const { code, message } = err as { code?: unknown; message?: unknown }
-    return { code: typeof code === 'number' ? code : undefined, message: typeof message === 'string' ? message : String(err) }
-  }
-  return { message: String(err) }
+/** The kit's numeric code of a failure, when it has one (for logs only). */
+function kitCode(err: unknown): number | undefined {
+  if (typeof err !== 'object' || err === null || !('code' in err)) return undefined
+  return typeof err.code === 'number' ? err.code : undefined
 }
 
 /**
@@ -68,11 +64,12 @@ const NO_SIGN_MESSAGE: ReadonlySet<string> = new Set([ALBEDO_ID])
 const UNSUPPORTED_TEXT = /does not support the "?signMessage"?/i
 
 function signMessageFailure(err: unknown, moduleId: string | null): SignMessageError {
-  const { code, message: text } = kitError(err)
+  const text = walletErrorText(err)
+  const code = kitCode(err)
   const reason =
     (moduleId !== null && NO_SIGN_MESSAGE.has(moduleId)) || UNSUPPORTED_TEXT.test(text)
       ? 'unsupported'
-      : /reject|declin|cancel|denied/i.test(text)
+      : isWalletRejection(err)
         ? 'rejected'
         : 'failed'
   return new SignMessageError(

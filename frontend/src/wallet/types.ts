@@ -49,6 +49,26 @@ export class SignMessageError extends Error {
   }
 }
 
+/**
+ * The text of a wallet failure. Stellar Wallets Kit rejects with plain
+ * `{ code, message }` objects, not `Error`s, so `String(err)` would read
+ * "[object Object]" and lose the wallet's own words.
+ */
+export function walletErrorText(err: unknown): string {
+  if (err instanceof Error) return err.message
+  if (typeof err === 'object' && err !== null && 'message' in err && typeof err.message === 'string') return err.message
+  return String(err)
+}
+
+/**
+ * Whether the person said no in their wallet (closed or declined the prompt).
+ * The kit has no error code for it (it uses -1 and -3 for unrelated failures
+ * too), so this reads the wallet's text. The one place that decides it.
+ */
+export function isWalletRejection(err: unknown): boolean {
+  return /reject|declin|cancel|denied/i.test(walletErrorText(err))
+}
+
 export type WalletKind = 'cavos' | 'extension'
 
 export interface ClassicAsset {

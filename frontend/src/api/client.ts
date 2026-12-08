@@ -10,6 +10,16 @@ export type ApiErrorCode =
   | 'invalid_signature'
   | 'stale_signature'
   | 'payload_too_large'
+  | 'goals_unavailable'
+  | 'goal_not_found'
+  | 'transaction_not_found'
+  | 'invalid_goal'
+  | 'invalid_transaction'
+  | 'goal_conflict'
+  | 'trustless_work_error'
+  | 'transaction_failed'
+  | 'chain_error'
+  | 'rate_limited'
   | 'internal'
 
 const KNOWN_CODES: readonly string[] = [
@@ -21,6 +31,16 @@ const KNOWN_CODES: readonly string[] = [
   'invalid_signature',
   'stale_signature',
   'payload_too_large',
+  'goals_unavailable',
+  'goal_not_found',
+  'transaction_not_found',
+  'invalid_goal',
+  'invalid_transaction',
+  'goal_conflict',
+  'trustless_work_error',
+  'transaction_failed',
+  'chain_error',
+  'rate_limited',
   'internal',
 ] satisfies ApiErrorCode[]
 
@@ -55,10 +75,19 @@ export async function getJson(path: string, query?: Record<string, string | numb
 }
 
 /** PUT `body` as JSON to `path` and return the parsed JSON body. */
-export async function putJson(path: string, body: unknown): Promise<unknown> {
+export function putJson(path: string, body: unknown): Promise<unknown> {
+  return sendJson('PUT', path, body)
+}
+
+/** POST `body` as JSON to `path` and return the parsed JSON body. */
+export function postJson(path: string, body: unknown): Promise<unknown> {
+  return sendJson('POST', path, body)
+}
+
+async function sendJson(method: 'PUT' | 'POST', path: string, body: unknown): Promise<unknown> {
   const url = new URL(`${API_URL}${path}`)
   const res = await fetch(url, {
-    method: 'PUT',
+    method,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
@@ -123,6 +152,11 @@ export function int(obj: Json, key: string): number {
   const v = obj[key]
   if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) throw shapeError(key, 'a non-negative integer')
   return v
+}
+
+/** Unix seconds (goal deadlines and times). */
+export function unixDate(obj: Json, key: string): Date {
+  return new Date(int(obj, key) * 1000)
 }
 
 /** i128 token amounts, sent as decimal strings. */

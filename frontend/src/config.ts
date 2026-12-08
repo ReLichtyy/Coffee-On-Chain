@@ -45,7 +45,8 @@ export const USDC_UNIT = 10_000_000n
 export const EXPLORER = 'https://stellar.expert/explorer/testnet'
 export const txUrl = (hash: string) => `${EXPLORER}/tx/${hash}`
 export const accountUrl = (address: string) => `${EXPLORER}/account/${address}`
-export const contractUrl = () => `${EXPLORER}/contract/${CONTRACT_ID}`
+/** A contract in the explorer: ours by default, or another one (a goal's escrow). */
+export const contractUrl = (id: string = CONTRACT_ID) => `${EXPLORER}/contract/${id}`
 
 export const MESSAGE_MAX = 140
 export const GITHUB_URL = 'https://github.com/ReLichtyy/Coffee-On-Chain'

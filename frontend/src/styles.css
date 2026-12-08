@@ -1405,6 +1405,119 @@ fieldset:disabled .cup-opt {
   margin-top: 28px;
 }
 
+/* goal (Trustless Work escrow) */
+.goal {
+  margin-top: 36px;
+}
+.goal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  gap: clamp(20px, 3vw, 36px);
+  align-items: start;
+}
+.goal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+}
+.goal-title {
+  overflow-wrap: anywhere;
+}
+.goal-status {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--leaf);
+  background: var(--sky);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.goal-desc,
+.goal-evidence p {
+  margin: 8px 0 0;
+  color: var(--ink-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.goal-progress {
+  margin-top: 18px;
+}
+.goal-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+.goal-bar {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  overflow: hidden;
+}
+.goal-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+.goal-deadline {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.goal-evidence {
+  margin-top: 14px;
+}
+.goal-subtitle {
+  font-size: 17px;
+  margin: 20px 0 8px;
+}
+.goal-contribs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.goal-contribs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.goal-contribs a {
+  color: var(--accent-ink);
+}
+.goal-more {
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+.goal-privacy {
+  font-size: 14px;
+  color: var(--ink-2);
+  background: var(--butter-soft);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.goal-form {
+  max-width: 560px;
+}
+/* Status of the section's signed action: errors, success, "send it again". */
+.goal-tx:has(p, button) {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+.goal-tx p {
+  margin: 0;
+}
+/* Focus lands on the heading after an action went through; it is not a control. */
+.goal > .wall-title:focus {
+  outline: none;
+}
+
 /* ------------------------------------------------------------ footer */
 
 .foot {
@@ -1463,7 +1576,8 @@ main:has(.cta:last-child) + .foot {
   .hero-grid,
   .form-page,
   .cta-grid,
-  .creator-grid {
+  .creator-grid,
+  .goal-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .tip-panel {
@@ -1516,6 +1630,9 @@ main:has(.cta:last-child) + .foot {
   }
   .creator-stats dd {
     font-size: 20px;
+  }
+  .goal-contribs li {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .stamp {
     right: -4px;

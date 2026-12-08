@@ -4,6 +4,7 @@ import type { Creator, Support } from 'coffee'
 import { ApiError } from '../api/client'
 import { CONTRACT_ID, NETWORK_PASSPHRASE, RPC_URL } from '../config'
 import type { Messages } from '../i18n/en'
+import { isWalletRejection, walletErrorText } from '../wallet'
 import type { SponsoredActions, Wallet, WalletKind } from '../wallet'
 import { CAVOS_DEVICE_ERROR } from '../wallet/cavos'
 
@@ -141,7 +142,7 @@ export type ErrorKey = keyof Messages['errors']
 export function errorKey(err: unknown, walletKind?: WalletKind): ErrorKey {
   // Backend read failures have no specific message.
   if (err instanceof ApiError) return 'generic'
-  const text = err instanceof Error ? err.message : String(err)
+  const text = walletErrorText(err)
   const code = /Error\(Contract, #(\d+)\)/.exec(text)?.[1]
   if (code) {
     const name = (Errors as Record<number, { message: string }>)[Number(code)]?.message
@@ -150,7 +151,7 @@ export function errorKey(err: unknown, walletKind?: WalletKind): ErrorKey {
   if (text === CAVOS_DEVICE_ERROR) return 'cavosDevice'
   if (/trustline|resulting balance is not within the allowed range|balance/i.test(text)) return 'balance'
   if (walletKind === 'cavos') return /relay failed/i.test(text) ? 'cavosRelay' : 'generic'
-  if (/reject|declin|cancel|denied/i.test(text)) return 'rejected'
+  if (isWalletRejection(err)) return 'rejected'
   if (/not found|does not exist/i.test(text)) return 'noAccount'
   return 'generic'
 }

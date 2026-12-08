@@ -14,6 +14,7 @@ import { AccountSetup, useAccount } from '../components/AccountSetup'
 import { AmountPicker } from '../components/AmountPicker'
 import { Cup, Ticket } from '../components/Ticket'
 import { ProfileEditor } from '../components/ProfileEditor'
+import { GoalSection } from '../components/GoalSection'
 
 type Load =
   | { state: 'loading' }
@@ -138,6 +139,8 @@ export function CreatorPage({ handle }: { handle: string }) {
         {wallet && wallet.address === owner && (
           <ProfileEditor wallet={wallet} handle={creator.handle} profile={profile} onSaved={onProfileSaved} />
         )}
+
+        <GoalSection handle={creator.handle} owner={owner} />
 
         <div className="creator-grid">
           <TipPanel owner={owner} creator={creator} onSent={refreshAfterTip} />
