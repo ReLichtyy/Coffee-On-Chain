@@ -1,0 +1,3 @@
+# sqlx checksums migrations over their bytes: a CRLF checkout changes the
+# checksum and the backend refuses to start against an existing database.
+*.sql text eol=lf

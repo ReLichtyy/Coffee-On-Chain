@@ -12,7 +12,12 @@ publish = false
 
 [dependencies]
 axum = "0.8.9"
+# Decodes wallet signatures. Already in the tree through stellar-xdr.
+base64 = "0.22.1"
 dotenvy = "0.15.7"
+# Ed25519 and SHA-256 for SEP-53 signed messages (profile edits). Already in
+# the tree through rustls.
+ring = "0.17.14"
 serde = { version = "1.0.228", features = ["derive"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros"] }
 stellar-rpc-client = "30.0.0"

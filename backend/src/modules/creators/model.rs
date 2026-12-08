@@ -5,6 +5,7 @@
 
 use serde::Serialize;
 
+use super::profile::Profile;
 use crate::modules::tips::model::Totals;
 
 /// A decoded `register` event, ready to store.
@@ -29,8 +30,10 @@ pub struct CreatorRecord {
 }
 
 /// Mirrors `Creator` in the contract bindings:
-/// `{ owner, handle, price, tips, coffees, total }`.
+/// `{ owner, handle, price, tips, coffees, total }`, plus the off-chain
+/// profile (`displayName`, `bio`, `avatarUrl`), each `null` when empty.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CreatorView {
     pub owner: String,
     pub handle: String,
@@ -41,10 +44,15 @@ pub struct CreatorView {
     pub coffees: u32,
     /// Total received in token units (decimal string).
     pub total: String,
+    pub display_name: Option<String>,
+    pub bio: Option<String>,
+    pub avatar_url: Option<String>,
 }
 
 impl CreatorView {
-    pub fn new(record: CreatorRecord, totals: Totals) -> Self {
+    /// `profile` is `None` when the creator never saved one.
+    pub fn new(record: CreatorRecord, totals: Totals, profile: Option<Profile>) -> Self {
+        let profile = profile.unwrap_or_default();
         Self {
             owner: record.owner,
             handle: record.handle,
@@ -52,6 +60,9 @@ impl CreatorView {
             tips: totals.tips,
             coffees: totals.coffees,
             total: totals.total.to_string(),
+            display_name: profile.display_name,
+            bio: profile.bio,
+            avatar_url: profile.avatar_url,
         }
     }
 }

@@ -1,5 +1,6 @@
 //! CoffeeOnChain backend: indexes the contract's events into SQLite and serves
-//! a read-only API for the frontend. It never signs or sends transactions.
+//! a read API for the frontend, plus the off-chain creator profile, written
+//! only with the owner's signed message. It never signs or sends transactions.
 
 mod app;
 mod config;

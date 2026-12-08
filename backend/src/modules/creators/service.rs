@@ -1,13 +1,15 @@
-//! Creator use cases: profile with aggregated support, handle resolution,
-//! the creator's wall and the creator count.
+//! Creator use cases: profile with aggregated support, signed edits of the
+//! off-chain profile, handle resolution, the creator's wall and the creator
+//! count.
 
 use super::model::{CreatorRecord, CreatorView, HandleOwner, Stats};
+use super::profile::{check_fresh, signed_message, ProfileUpdate};
 use super::repository::CreatorRepository;
 use crate::error::ApiError;
 use crate::modules::tips::model::TipPage;
 use crate::modules::tips::repository::TipRepository;
 use crate::modules::tips::service::TipService;
-use crate::stellar::canonical_address;
+use crate::stellar::{canonical_address, decode_signature, verify_signed_message};
 
 #[derive(Debug, Clone)]
 pub struct CreatorService<C, T> {
@@ -50,6 +52,30 @@ impl<C: CreatorRepository, T: TipRepository> CreatorService<C, T> {
         self.tips.page(&record.owner, cursor, limit).await
     }
 
+    /// Saves the off-chain profile of `handle` if `update` carries a SEP-53
+    /// signature of [`signed_message`] by the handle's owner, signed within
+    /// the freshness window around `now` (unix seconds) and later than the
+    /// saved profile. Returns the creator with the new profile.
+    pub async fn update_profile(&self, handle: &str, update: &ProfileUpdate, now: i64) -> Result<CreatorView, ApiError> {
+        let profile = update.profile()?;
+        let record = self.record_by_handle(handle).await?;
+        check_fresh(update.timestamp, now)?;
+
+        let signature = decode_signature(&update.signature).ok_or(ApiError::InvalidSignature)?;
+        let message = signed_message(&record.handle, &profile, update.timestamp);
+        if !verify_signed_message(&record.owner, &message, &signature) {
+            return Err(ApiError::InvalidSignature);
+        }
+
+        if !self.creators.save_profile(&record.handle, &profile, update.timestamp).await? {
+            return Err(ApiError::StaleSignature(
+                "an update signed at the same time or later is already saved".into(),
+            ));
+        }
+        tracing::info!(handle = %record.handle, "profile updated");
+        self.view(record).await
+    }
+
     /// Mirrors `loadCreatorCount()`.
     pub async fn stats(&self) -> Result<Stats, ApiError> {
         Ok(Stats {
@@ -66,6 +92,7 @@ impl<C: CreatorRepository, T: TipRepository> CreatorService<C, T> {
 
     async fn view(&self, record: CreatorRecord) -> Result<CreatorView, ApiError> {
         let totals = self.tips.totals(&record.owner).await?;
-        Ok(CreatorView::new(record, totals))
+        let profile = self.creators.profile(&record.handle).await?;
+        Ok(CreatorView::new(record, totals, profile))
     }
 }

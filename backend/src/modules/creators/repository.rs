@@ -1,4 +1,5 @@
-//! Storage of creators (`creators` table, see `migrations/0001_init.sql`).
+//! Storage of creators (`creators` table, see `migrations/0001_init.sql`) and
+//! their off-chain profiles (`profiles`, see `migrations/0003_profiles.sql`).
 
 use std::future::Future;
 
@@ -6,15 +7,29 @@ use sqlx::sqlite::{SqliteConnection, SqlitePool, SqliteRow};
 use sqlx::Row;
 
 use super::model::{CreatorRecord, NewCreator};
+use super::profile::Profile;
 use crate::error::RepoError;
 
-/// Read access to creators, used by the services.
+/// Access to creators and their profiles, used by the services.
 pub trait CreatorRepository: Send + Sync {
     fn by_handle(&self, handle: &str) -> impl Future<Output = Result<Option<CreatorRecord>, RepoError>> + Send;
 
     fn by_owner(&self, owner: &str) -> impl Future<Output = Result<Option<CreatorRecord>, RepoError>> + Send;
 
     fn count(&self) -> impl Future<Output = Result<u32, RepoError>> + Send;
+
+    /// The saved profile of `handle`, `None` if it never saved one.
+    fn profile(&self, handle: &str) -> impl Future<Output = Result<Option<Profile>, RepoError>> + Send;
+
+    /// Saves the profile of `handle` signed at `signed_at` (unix seconds).
+    /// Returns `false`, saving nothing, when the stored profile was signed at
+    /// the same time or later: that is a replay or an out-of-order request.
+    fn save_profile(
+        &self,
+        handle: &str,
+        profile: &Profile,
+        signed_at: i64,
+    ) -> impl Future<Output = Result<bool, RepoError>> + Send;
 }
 
 #[derive(Debug, Clone)]
@@ -51,6 +66,44 @@ impl CreatorRepository for SqliteCreatorRepository {
             .await?;
         let n: i64 = row.try_get("n")?;
         u32::try_from(n).map_err(|_| RepoError::Corrupt(format!("creator count {n} out of range")))
+    }
+
+    async fn profile(&self, handle: &str) -> Result<Option<Profile>, RepoError> {
+        let row = sqlx::query("SELECT display_name, bio, avatar_url FROM profiles WHERE handle = ?")
+            .bind(handle)
+            .fetch_optional(&self.pool)
+            .await?;
+        row.map(|row| -> Result<Profile, RepoError> {
+            Ok(Profile {
+                display_name: row.try_get("display_name")?,
+                bio: row.try_get("bio")?,
+                avatar_url: row.try_get("avatar_url")?,
+            })
+        })
+        .transpose()
+    }
+
+    async fn save_profile(&self, handle: &str, profile: &Profile, signed_at: i64) -> Result<bool, RepoError> {
+        // One statement, so two concurrent updates cannot both pass the
+        // "newer than the saved one" check.
+        let result = sqlx::query(
+            "INSERT INTO profiles (handle, display_name, bio, avatar_url, updated_at) \
+             VALUES (?, ?, ?, ?, ?) \
+             ON CONFLICT (handle) DO UPDATE SET \
+               display_name = excluded.display_name, \
+               bio = excluded.bio, \
+               avatar_url = excluded.avatar_url, \
+               updated_at = excluded.updated_at \
+             WHERE excluded.updated_at > profiles.updated_at",
+        )
+        .bind(handle)
+        .bind(profile.display_name.as_deref())
+        .bind(profile.bio.as_deref())
+        .bind(profile.avatar_url.as_deref())
+        .bind(signed_at)
+        .execute(&self.pool)
+        .await?;
+        Ok(result.rows_affected() == 1)
     }
 }
 
@@ -142,5 +195,42 @@ mod tests {
         assert!(err.is_err(), "owner conflict must not be swallowed: {err:?}");
         // Replaying the stored event is still a harmless duplicate.
         assert!(!insert(&mut conn, &creator_with_event("GANA", "ana", 1)).await.expect("re-insert"));
+    }
+
+    #[tokio::test]
+    async fn saves_profiles_only_when_newer() {
+        let pool = connect_in_memory().await;
+        let mut conn = pool.acquire().await.expect("connection");
+        insert(&mut conn, &creator("GANA", "ana")).await.expect("insert");
+        drop(conn);
+        let repo = SqliteCreatorRepository::new(pool);
+        assert_eq!(repo.profile("ana").await.expect("query"), None);
+
+        let first = Profile {
+            display_name: Some("Ana".into()),
+            bio: None,
+            avatar_url: Some("https://cdn.example/ana.png".into()),
+        };
+        assert!(repo.save_profile("ana", &first, 100).await.expect("save"));
+        assert_eq!(repo.profile("ana").await.expect("query"), Some(first.clone()));
+
+        let second = Profile {
+            bio: Some("Hola".into()),
+            ..Profile::default()
+        };
+        // Same or older timestamp: a replay, nothing changes.
+        assert!(!repo.save_profile("ana", &second, 100).await.expect("replay"));
+        assert!(!repo.save_profile("ana", &second, 99).await.expect("older"));
+        assert_eq!(repo.profile("ana").await.expect("query"), Some(first));
+
+        assert!(repo.save_profile("ana", &second, 101).await.expect("newer"));
+        assert_eq!(repo.profile("ana").await.expect("query"), Some(second));
+    }
+
+    #[tokio::test]
+    async fn profile_needs_a_registered_handle() {
+        let repo = SqliteCreatorRepository::new(connect_in_memory().await);
+        let err = repo.save_profile("nobody", &Profile::default(), 1).await;
+        assert!(err.is_err(), "foreign key must reject unknown handles: {err:?}");
     }
 }

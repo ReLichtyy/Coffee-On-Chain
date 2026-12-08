@@ -1,13 +1,73 @@
-//! Helpers for Stellar identifiers: addresses, RPC event ids and cursors.
+//! Helpers for Stellar identifiers (addresses, RPC event ids and cursors) and
+//! SEP-53 signed messages.
 
 use std::str::FromStr;
 
-use stellar_xdr::ScAddress;
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine;
+use ring::digest::{digest, SHA256};
+use ring::signature::{UnparsedPublicKey, ED25519};
+use stellar_xdr::{AccountId, PublicKey, ScAddress, Uint256};
 
 /// Canonical strkey of an address (G... account or C... contract), or `None`
 /// if `s` is not a valid address.
 pub fn canonical_address(s: &str) -> Option<String> {
     ScAddress::from_str(s).ok().map(|a| a.to_string())
+}
+
+/// Raw ed25519 public key of a `G...` account address, or `None` for anything
+/// else (contracts, muxed accounts, invalid strings).
+pub fn account_public_key(address: &str) -> Option<[u8; 32]> {
+    match ScAddress::from_str(address).ok()? {
+        ScAddress::Account(AccountId(PublicKey::PublicKeyTypeEd25519(Uint256(key)))) => Some(key),
+        _ => None,
+    }
+}
+
+/// Prefix SEP-53 puts before the message bytes.
+/// https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0053.md
+const SEP53_PREFIX: &[u8] = b"Stellar Signed Message:\n";
+
+/// The 32 bytes a SEP-53 wallet signs: `SHA256(prefix || utf8(message))`.
+pub fn sep53_hash(message: &str) -> [u8; 32] {
+    let mut payload = Vec::with_capacity(SEP53_PREFIX.len() + message.len());
+    payload.extend_from_slice(SEP53_PREFIX);
+    payload.extend_from_slice(message.as_bytes());
+    let mut hash = [0u8; 32];
+    hash.copy_from_slice(digest(&SHA256, &payload).as_ref());
+    hash
+}
+
+/// Whether `signature` is a SEP-53 signature of `message` by the account
+/// `address` (`signMessage` in Freighter and other SEP-43 wallets).
+pub fn verify_signed_message(address: &str, message: &str, signature: &[u8; 64]) -> bool {
+    let Some(key) = account_public_key(address) else {
+        return false;
+    };
+    UnparsedPublicKey::new(&ED25519, key)
+        .verify(&sep53_hash(message), signature)
+        .is_ok()
+}
+
+/// A 64-byte ed25519 signature as wallets return it: base64 (Freighter, per
+/// SEP-53) or hex (what SEP-43's text describes). `None` if it is neither.
+pub fn decode_signature(s: &str) -> Option<[u8; 64]> {
+    let s = s.trim();
+    let bytes = match BASE64.decode(s) {
+        Ok(bytes) if bytes.len() == 64 => bytes,
+        _ => decode_hex(s)?,
+    };
+    bytes.try_into().ok()
+}
+
+fn decode_hex(s: &str) -> Option<Vec<u8>> {
+    if !s.len().is_multiple_of(2) || !s.is_ascii() {
+        return None;
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok())
+        .collect()
 }
 
 /// Stellar RPC event ids (and `getEvents` cursors) look like
@@ -75,5 +135,45 @@ mod tests {
     #[test]
     fn rejects_invalid_addresses() {
         assert_eq!(canonical_address("not-an-address"), None);
+    }
+
+    // Test vector 1 of SEP-53 ("Hello, World!").
+    const SEP53_ADDRESS: &str = "GBXFXNDLV4LSWA4VB7YIL5GBD7BVNR22SGBTDKMO2SBZZHDXSKZYCP7L";
+    const SEP53_SIGNATURE_B64: &str =
+        "fO5dbYhXUhBMhe6kId/cuVq/AfEnHRHEvsP8vXh03M1uLpi5e46yO2Q8rEBzu3feXQewcQE5GArp88u6ePK6BA==";
+    const SEP53_SIGNATURE_HEX: &str = concat!(
+        "7cee5d6d885752104c85eea421dfdcb95abf01f1271d11c4bec3fcbd7874dccd",
+        "6e2e98b97b8eb23b643cac4073bb77de5d07b0710139180ae9f3cbba78f2ba04"
+    );
+
+    #[test]
+    fn verifies_the_sep53_test_vector() {
+        let signature = decode_signature(SEP53_SIGNATURE_B64).expect("base64 signature");
+        assert!(verify_signed_message(SEP53_ADDRESS, "Hello, World!", &signature));
+        assert!(!verify_signed_message(SEP53_ADDRESS, "Hello, World", &signature));
+        assert_eq!(decode_signature(SEP53_SIGNATURE_HEX), Some(signature));
+    }
+
+    #[test]
+    fn signature_of_another_account_does_not_verify() {
+        let signature = decode_signature(SEP53_SIGNATURE_B64).expect("base64 signature");
+        let other = "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5";
+        assert!(!verify_signed_message(other, "Hello, World!", &signature));
+        // A contract address has no ed25519 key to check against.
+        assert!(!verify_signed_message(
+            "CDSFQ3FBUTEEJO7B4K7LE4AEPGK2WHSCNUKDSJCEZJHURTTN7JRNXDBG",
+            "Hello, World!",
+            &signature
+        ));
+    }
+
+    #[test]
+    fn rejects_malformed_signatures() {
+        assert_eq!(decode_signature(""), None);
+        assert_eq!(decode_signature("not a signature"), None);
+        // Valid base64 of the wrong length.
+        assert_eq!(decode_signature("AAAA"), None);
+        // Hex of the wrong length.
+        assert_eq!(decode_signature(&SEP53_SIGNATURE_HEX[..126]), None);
     }
 }

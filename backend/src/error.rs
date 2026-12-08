@@ -28,6 +28,17 @@ pub enum ApiError {
     InvalidCursor(String),
     #[error("invalid query: {0}")]
     InvalidQuery(String),
+    #[error("invalid profile: {0}")]
+    InvalidProfile(String),
+    /// The signature is malformed or not from the creator's wallet.
+    #[error("the signature does not match the creator's wallet")]
+    InvalidSignature,
+    /// Signed too long ago (or in the future), or not newer than the saved update.
+    #[error("stale signature: {0}")]
+    StaleSignature(String),
+    /// The request body is larger than the route accepts.
+    #[error("request body too large: {0}")]
+    PayloadTooLarge(String),
     #[error(transparent)]
     Repo(#[from] RepoError),
 }
@@ -36,7 +47,11 @@ impl ApiError {
     fn status(&self) -> StatusCode {
         match self {
             Self::CreatorNotFound => StatusCode::NOT_FOUND,
-            Self::InvalidAddress(_) | Self::InvalidCursor(_) | Self::InvalidQuery(_) => StatusCode::BAD_REQUEST,
+            Self::InvalidAddress(_) | Self::InvalidCursor(_) | Self::InvalidQuery(_) | Self::InvalidProfile(_) => {
+                StatusCode::BAD_REQUEST
+            }
+            Self::InvalidSignature | Self::StaleSignature(_) => StatusCode::UNAUTHORIZED,
+            Self::PayloadTooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Repo(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -48,6 +63,10 @@ impl ApiError {
             Self::InvalidAddress(_) => "invalid_address",
             Self::InvalidCursor(_) => "invalid_cursor",
             Self::InvalidQuery(_) => "invalid_query",
+            Self::InvalidProfile(_) => "invalid_profile",
+            Self::InvalidSignature => "invalid_signature",
+            Self::StaleSignature(_) => "stale_signature",
+            Self::PayloadTooLarge(_) => "payload_too_large",
             Self::Repo(_) => "internal",
         }
     }

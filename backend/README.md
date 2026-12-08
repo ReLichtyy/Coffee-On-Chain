@@ -1,8 +1,8 @@
 # backend
 
-Backend de CoffeeOnChain en Rust: un monolito que indexa los eventos del contrato Soroban en SQLite y sirve una API de solo lectura para el frontend.
+Backend de CoffeeOnChain en Rust: un monolito que indexa los eventos del contrato Soroban en SQLite y sirve una API para el frontend: lecturas y el perfil off-chain del creador.
 
-- **Solo lee.** Firmar y enviar transacciones sigue pasando en el navegador, con la wallet de cada persona. El backend no guarda ni mueve fondos.
+- **No firma ni mueve fondos.** Firmar y enviar transacciones sigue pasando en el navegador, con la wallet de cada persona. La única escritura es el perfil off-chain (nombre, bio, foto por URL), y solo se acepta con una firma SEP-53 de la wallet dueña del handle ([0010](../docs/decisiones/0010-perfil-off-chain.md)).
 - **Indexador:** cada 5 s pide `getEvents` al RPC de Stellar filtrando por el ID del contrato, decodifica los eventos `tip` y `register` (XDR en base64) y los guarda. Arranca en `START_LEDGER` y después sigue desde el cursor guardado. Cada página (eventos y cursor) se guarda en una sola transacción y los inserts son idempotentes por ID de evento, así que reiniciar o reintentar no duplica nada. Si algo falla, lo registra en el log y reintenta; no se cae. Una página es todo o nada: si un evento `tip` o `register` no se puede decodificar, o choca con un dato ya guardado (mismo handle u owner desde otro evento), no se guarda nada, el cursor no avanza y la página se reintenta en el próximo ciclo. Los eventos con otro nombre se saltan con un log. Si una página llega llena (500 eventos), pide la siguiente enseguida en vez de esperar `POLL_INTERVAL_SECS`.
 - **API:** las respuestas JSON tienen los mismos campos que hoy devuelve `frontend/src/lib/contract.ts`, para que el frontend cambie la fuente sin tocar componentes. Los montos `i128` van como string decimal.
 
@@ -73,12 +73,13 @@ fly secrets set PLATFORM_SECRET=S...        # cuando se use (ACTA). Nunca en fly
 
 ## Endpoints
 
-Errores: `{ "error": "<código>", "message": "<texto>" }` con `creator_not_found` (404), `invalid_address`, `invalid_cursor`, `invalid_query` (400) o `internal` (500).
+Errores: `{ "error": "<código>", "message": "<texto>" }` con `creator_not_found` (404), `invalid_address`, `invalid_cursor`, `invalid_query`, `invalid_profile` (400), `invalid_signature`, `stale_signature` (401) o `internal` (500).
 
 | Endpoint | Equivale a | Respuesta |
 |---|---|---|
 | `GET /health` | | `{ "status": "ok", "indexedLedger": 6090000 }` (`null` antes de la primera sincronización) |
-| `GET /api/creators/{handle}` | `resolveHandle` + `loadCreator` | `{ "owner", "handle", "price", "tips", "coffees", "total" }` o 404 |
+| `GET /api/creators/{handle}` | `resolveHandle` + `loadCreator` | `{ "owner", "handle", "price", "tips", "coffees", "total", "displayName", "bio", "avatarUrl" }` o 404. Los tres últimos son el perfil off-chain, `null` si está vacío |
+| `PUT /api/creators/{handle}/profile` | | Body `{ "displayName", "bio", "avatarUrl", "timestamp", "signature" }`. Responde igual que `GET /api/creators/{handle}`. Ver "Perfil firmado" abajo |
 | `GET /api/creators/{handle}/tips?cursor=&limit=` | `loadTips` | `{ "tips": [{ "id", "from", "amount", "coffees", "message", "at", "txHash" }], "nextCursor" }`, del más nuevo al más viejo. `limit` de 1 a 100 (20 por defecto). `nextCursor` es `null` en la última página |
 | `GET /api/handles/{handle}` | `resolveHandle` | `{ "owner": "G..." }` o 404 |
 | `GET /api/owners/{owner}` | `loadCreator` | Igual que `/api/creators/{handle}`, o 404 |
@@ -86,6 +87,27 @@ Errores: `{ "error": "<código>", "message": "<texto>" }` con `creator_not_found
 | `GET /api/stats` | `loadCreatorCount` | `{ "creators": 3 }` |
 
 `price` y `total` (y `amount` en cada propina) son strings con unidades del token (USDC tiene 7 decimales). `at` es la hora de cierre del ledger en ISO 8601.
+
+### Perfil firmado
+
+`PUT /api/creators/{handle}/profile` guarda nombre, bio y foto del creador en la tabla `profiles`. Decisión completa en [0010](../docs/decisiones/0010-perfil-off-chain.md).
+
+- **Cuerpo:** hasta 8 KB (`PROFILE_BODY_MAX`); más grande, 413 `payload_too_large` sin leerlo.
+- **Campos:** `displayName` hasta 50 caracteres, una línea, sin empezar con `@` (ni `＠` ni `﹫`, para que no pase por un handle); `bio` hasta 280, admite saltos de línea; `avatarUrl` solo `https://`, hasta 500. Nombre y bio rechazan caracteres invisibles de formato (Unicode Cf, por ejemplo U+200B o U+202E). Se recortan espacios y vacío (o `null`, o ausente) se guarda como `null`. Campos de más: 400.
+- **`timestamp`:** segundos Unix del momento de firmar. Tiene que ser de hace 5 minutos o menos, no más de 60 segundos en el futuro según el reloj del servidor, y mayor que el del último guardado (si no, 401 `stale_signature`).
+- **`signature`:** firma [SEP-53](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0053.md) de la wallet dueña del handle (lo que devuelve `signMessage` de Freighter), en base64 o hex. Si no coincide, 401 `invalid_signature`.
+- **Mensaje que se firma**, armado por el backend con los campos ya recortados (nunca se acepta del cliente), líneas unidas con `\n` y sin salto final:
+
+  ```
+  CoffeeOnChain profile update
+  handle:<handle>
+  name:<displayName o vacío>
+  avatar:<avatarUrl o vacío>
+  ts:<timestamp>
+  bio:<bio o vacío>
+  ```
+
+  Lo arman `signed_message` (`src/modules/creators/profile.rs`) y `profileMessage` (`frontend/src/services/profile.ts`): cambiar uno sin el otro rompe toda edición.
 
 ## Estructura
 
@@ -96,10 +118,10 @@ src/
   config.rs      variables de entorno
   db.rs          pool SQLite y migraciones
   error.rs       errores tipados y su respuesta HTTP
-  stellar.rs     direcciones, IDs de evento y cursores
+  stellar.rs     direcciones, IDs de evento, cursores y firmas SEP-53
   indexer/       loop de getEvents, decodificación XDR, cursor
   modules/
-    creators/    perfiles (evento register), handle, muro por handle
+    creators/    creadores (evento register), perfil off-chain firmado, handle, muro por handle
     tips/        propinas (evento tip), totales por supporter
     goals/       metas en escrow de Trustless Work (todavía vacío)
     rewards/     credenciales de supporter con ACTA (todavía vacío)
