@@ -20,8 +20,10 @@ function init(): void {
   initialized = true
 }
 
-export const stellarWalletsKit: Wallet = {
-  async restore() {
+/** Session handling for browser wallets: pick, restore and forget. */
+export const extensionSession = {
+  /** The address of a session that survived a reload, or null if there is none. */
+  async restore(): Promise<string | null> {
     init()
     try {
       const { address } = await StellarWalletsKit.getAddress()
@@ -32,19 +34,27 @@ export const stellarWalletsKit: Wallet = {
     }
   },
 
-  async connect() {
+  /** Asks the person to pick and unlock a wallet. Rejects if they cancel. */
+  async connect(): Promise<string> {
     init()
     const { address } = await StellarWalletsKit.authModal()
     return address
   },
 
-  async disconnect() {
+  async disconnect(): Promise<void> {
     await StellarWalletsKit.disconnect()
   },
+}
 
-  async signTransaction(xdr, address) {
-    init()
-    const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, { networkPassphrase: NETWORK_PASSPHRASE, address })
-    return signedTxXdr
-  },
+/** The `Wallet` for a browser wallet connected as `address`. */
+export function extensionWallet(address: string): Wallet {
+  return {
+    kind: 'extension',
+    address,
+    async signTransaction(xdr) {
+      init()
+      const { signedTxXdr } = await StellarWalletsKit.signTransaction(xdr, { networkPassphrase: NETWORK_PASSPHRASE, address })
+      return signedTxXdr
+    },
+  }
 }

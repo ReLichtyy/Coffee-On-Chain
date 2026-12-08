@@ -19,7 +19,18 @@ function apiUrl(): string {
 }
 export const API_URL = apiUrl()
 
-export const RPC_URL = 'https://soroban-testnet.stellar.org'
+/**
+ * Cavos embedded wallet (docs/decisiones/0004): App ID from the Cavos
+ * dashboard. It is public. Without it the app offers browser wallets only.
+ */
+export const CAVOS_APP_ID: string | null = (import.meta.env.VITE_CAVOS_APP_ID as string | undefined)?.trim() || null
+/**
+ * Salt Cavos derives every account key from. Never change it: every Cavos user
+ * would land on a new, empty wallet (https://docs.cavos.xyz/docs/environments).
+ */
+export const CAVOS_APP_SALT = 'coffeeonchain'
+
+export const RPC_URL ='https://soroban-testnet.stellar.org'
 export const HORIZON_URL = 'https://horizon-testnet.stellar.org'
 export const NETWORK_PASSPHRASE = 'Test SDF Network ; September 2015'
 export const FRIENDBOT_URL = 'https://friendbot.stellar.org'

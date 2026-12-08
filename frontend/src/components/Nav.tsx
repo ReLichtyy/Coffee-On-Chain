@@ -3,6 +3,7 @@ import { linkProps } from '../lib/router'
 import { useWallet } from '../wallet/useWallet'
 import { shortAddress } from '../lib/format'
 import { accountUrl } from '../config'
+import { ConnectOptions } from './ConnectOptions'
 import { Dropdown } from './Dropdown'
 import { Flag } from './Flag'
 import { LANGS, useI18n } from '../i18n'
@@ -47,12 +48,23 @@ function useNavCollapse(deps: unknown[]) {
 
 function WalletButton() {
   const { t } = useI18n()
-  const { address, connecting, connect, disconnect } = useWallet()
+  const { address, connecting, connectExtension, disconnect, cavos } = useWallet()
   const [copied, setCopied] = useState(false)
+
+  if (!address && cavos)
+    return (
+      <Dropdown buttonClass="btn btn-ghost" label={connecting ? t.nav.connecting : t.nav.connect}>
+        {() => (
+          <div className="wallet-panel connect-panel">
+            <ConnectOptions />
+          </div>
+        )}
+      </Dropdown>
+    )
 
   if (!address)
     return (
-      <button className="btn btn-ghost" onClick={connect} disabled={connecting}>
+      <button className="btn btn-ghost" onClick={connectExtension} disabled={connecting}>
         {connecting ? t.nav.connecting : t.nav.connect}
       </button>
     )

@@ -7,6 +7,7 @@ App web de CoffeeOnChain: Vite + React + TypeScript ([0006](../docs/decisiones/0
 | `/` | Landing con demo interactiva (simulada, lo dice en pantalla) |
 | `/create` | Conectar wallet, activar cuenta, agregar USDC y registrar el usuario (`?handle=` lo precarga) |
 | `/:handle` | Página del creador: estadísticas, propina real en USDC y muro, leídos del backend |
+| `/auth/callback` | Vuelta del login con Google de Cavos; devuelve a la página donde empezó (no es un usuario) |
 
 Creador de prueba en testnet con propinas reales: `/cafecito_demo`.
 
@@ -25,6 +26,14 @@ Las lecturas (creadores, muro, estadísticas) vienen del backend (`backend/`), q
 
 El ID del contrato está en `src/config.ts` (o `VITE_CONTRACT_ID` en `.env`).
 
+### Cavos (opcional)
+
+Con `VITE_CAVOS_APP_ID` (dashboard de Cavos) la app ofrece entrar con email y código o con Google y propinar sin pagar comisiones ([0008](../docs/decisiones/0008-cavos-kit-para-propinas.md)). Registrar una página sigue pidiendo Freighter u otra wallet de navegador. Sin la variable, solo hay wallets de navegador. En el dashboard de Cavos:
+
+- Callback URL exacta, sin barra final: `http://localhost:5173/auth/callback` en desarrollo y `https://<dominio de producción>/auth/callback` en producción.
+- Orígenes permitidos: `http://localhost:5173` y el dominio de producción.
+- Social recovery activado (entrar de nuevo desde otro navegador recupera la misma wallet).
+
 ## Estructura de `src`
 
 | Carpeta | Qué va |
@@ -32,7 +41,7 @@ El ID del contrato está en `src/config.ts` (o `VITE_CONTRACT_ID` en `.env`).
 | `api/` | Cliente HTTP tipado del backend (solo lecturas) |
 | `services/` | Flujos que usan las páginas: cargar un creador y su muro, reclamar un usuario, propinar, preparar la cuenta |
 | `lib/contract.ts` | Escrituras al contrato (bindings `coffee`) y `errorKey` |
-| `wallet/` | Interfaz `Wallet` única y su adaptador actual (Stellar Wallets Kit); Cavos será otro adaptador |
+| `wallet/` | Interfaz `Wallet` única y sus adaptadores: Stellar Wallets Kit (Freighter y otras) y Cavos (`cavos.ts`, cargado aparte por `CavosBridge.tsx`) |
 | `pages/`, `components/` | UI; para leer o escribir, las páginas y componentes llaman a `services/` |
 
 ## Para probar una propina

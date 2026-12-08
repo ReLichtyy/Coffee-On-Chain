@@ -1,11 +1,14 @@
 import { Asset, BASE_FEE, Horizon, Operation, TransactionBuilder } from '@stellar/stellar-sdk'
 import { FRIENDBOT_URL, HORIZON_URL, NETWORK_PASSPHRASE, USDC_CODE, USDC_ISSUER } from '../config'
 import type { PhaseListener } from '../lib/contract'
-import { wallet } from '../wallet'
+import type { Wallet } from '../wallet'
 
-// Getting a wallet ready to use USDC on testnet: account activated (Friendbot)
-// and USDC trustline added. Classic Stellar operations on Horizon, signed in
-// the browser; the backend is not involved.
+// Getting a wallet ready to use USDC on testnet: account activated and USDC
+// trustline added. A browser wallet activates with Friendbot and signs a
+// classic changeTrust on Horizon; a sponsored wallet (Cavos) has its relayer
+// create the account and pay the trustline reserve. The backend is not involved.
+
+const USDC = { code: USDC_CODE, issuer: USDC_ISSUER }
 
 export interface Account {
   exists: boolean
@@ -33,22 +36,32 @@ export async function loadAccount(address: string): Promise<Account> {
   }
 }
 
-/** Activates a testnet account with Friendbot. */
-export async function fundWithFriendbot(address: string): Promise<void> {
+/** Creates the wallet's account on testnet: sponsored by the relayer, or funded by Friendbot. */
+export async function activateAccount(wallet: Wallet): Promise<void> {
+  if (wallet.sponsored) return wallet.sponsored.createAccount()
+  return fundWithFriendbot(wallet.address)
+}
+
+async function fundWithFriendbot(address: string): Promise<void> {
   const res = await fetch(`${FRIENDBOT_URL}?addr=${encodeURIComponent(address)}`)
   if (!res.ok) throw new Error(`Friendbot responded ${res.status}`)
 }
 
 /** Adds the USDC trustline to the account (needed to receive and pay USDC). */
-export async function addUsdcTrustline(address: string, onPhase: PhaseListener): Promise<string> {
+export async function addUsdcTrustline(wallet: Wallet, onPhase: PhaseListener): Promise<string> {
   onPhase('preparing')
+  if (wallet.sponsored) {
+    onPhase('sending')
+    return wallet.sponsored.addTrustline(USDC)
+  }
+  const address = wallet.address
   const account = await horizon().loadAccount(address)
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: NETWORK_PASSPHRASE })
-    .addOperation(Operation.changeTrust({ asset: new Asset(USDC_CODE, USDC_ISSUER) }))
+    .addOperation(Operation.changeTrust({ asset: new Asset(USDC.code, USDC.issuer) }))
     .setTimeout(180)
     .build()
   onPhase('signing')
-  const signed = await wallet.signTransaction(tx.toXDR(), address)
+  const signed = await wallet.signTransaction(tx.toXDR())
   onPhase('sending')
   const res = await horizon().submitTransaction(TransactionBuilder.fromXDR(signed, NETWORK_PASSPHRASE))
   return res.hash

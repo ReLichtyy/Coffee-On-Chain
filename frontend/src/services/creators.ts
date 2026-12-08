@@ -3,6 +3,7 @@ import { fetchTips, MAX_TIP_PAGE } from '../api/tips'
 import type { Tip } from '../api/tips'
 import { registerCreator } from '../lib/contract'
 import type { Creator, PhaseListener } from '../lib/contract'
+import type { Wallet } from '../wallet'
 import { waitForIndexer } from './indexer'
 
 /** Pages read for the wall: up to WALL_MAX_PAGES * MAX_TIP_PAGE tips. */
@@ -36,16 +37,17 @@ export async function loadWall(handle: string): Promise<Tip[]> {
 export type ClaimResult = { ok: true } | { ok: false; reason: 'alreadyHas' | 'taken' }
 
 /**
- * Registers `handle` for `owner`: checks the wallet has no page and the handle
+ * Registers `handle` for the wallet's address: checks the wallet has no page and the handle
  * is free, signs the `register` call, then waits for the backend to index it
  * so the new page loads right away.
  */
-export async function claimHandle(owner: string, handle: string, price: bigint, onPhase: PhaseListener): Promise<ClaimResult> {
+export async function claimHandle(wallet: Wallet, handle: string, price: bigint, onPhase: PhaseListener): Promise<ClaimResult> {
   onPhase('preparing')
+  const owner = wallet.address
   const [existing, handleOwner] = await Promise.all([fetchCreatorByOwner(owner), fetchHandleOwner(handle)])
   if (existing) return { ok: false, reason: 'alreadyHas' }
   if (handleOwner) return { ok: false, reason: 'taken' }
-  await registerCreator(owner, handle, price, onPhase)
+  await registerCreator(wallet, handle, price, onPhase)
   await waitForIndexer(`creator ${handle}`, async () => (await fetchCreator(handle)) !== undefined)
   return { ok: true }
 }

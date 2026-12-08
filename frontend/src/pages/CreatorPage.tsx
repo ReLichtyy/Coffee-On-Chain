@@ -139,13 +139,14 @@ export function CreatorPage({ handle }: { handle: string }) {
 
 function TipPanel({ owner, creator, onSent }: { owner: string; creator: Creator; onSent: () => Promise<void> }) {
   const { t } = useI18n()
-  const { address } = useWallet()
+  const { wallet } = useWallet()
+  const address = wallet?.address ?? null
   const { account, refresh } = useAccount()
   const [coffees, setCoffees] = useState(1)
   const [message, setMessage] = useState('')
   const [phase, setPhase] = useState<Phase | null>(null)
   const [error, setError] = useState<ErrorKey | null>(null)
-  const [done, setDone] = useState<{ hash?: string; support: Support } | null>(null)
+  const [done, setDone] = useState<{ hash?: string; support?: Support } | null>(null)
 
   const amount = creator.price * BigInt(coffees)
   const amountNum = Number(usdc(amount))
@@ -153,16 +154,16 @@ function TipPanel({ owner, creator, onSent }: { owner: string; creator: Creator;
   const ready = !!address && !!account?.exists && account.hasUsdc && account.usdc >= amountNum
 
   async function tip() {
-    if (!address) return
+    if (!wallet) return
     setError(null)
     setDone(null)
     try {
-      const { support, hash } = await tipCreator(address, creator, amount, message.trim(), setPhase)
+      const { support, hash } = await tipCreator(wallet, creator, amount, message.trim(), setPhase)
       setDone({ hash, support })
       setMessage('')
     } catch (e) {
       console.error(`[creator] tipping @${creator.handle} failed`, e)
-      setError(errorKey(e))
+      setError(errorKey(e, wallet.kind))
       setPhase(null)
       return
     }
@@ -221,7 +222,7 @@ function TipPanel({ owner, creator, onSent }: { owner: string; creator: Creator;
       {error && <p className="error">{t.errors[error]}</p>}
       {done && (
         <p className="success">
-          {t.creator.done(done.support.coffees, creator.handle)}{' '}
+          {done.support ? t.creator.done(done.support.coffees, creator.handle) : t.creator.doneSent(creator.handle)}{' '}
           {done.hash && (
             <a href={txUrl(done.hash)} target="_blank" rel="noreferrer">
               {t.creator.viewTx}

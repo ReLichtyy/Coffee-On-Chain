@@ -408,6 +408,35 @@ textarea {
   max-width: none;
 }
 
+/* connect options (Cavos first, browser wallets second) */
+.connect {
+  display: grid;
+  gap: 10px;
+}
+.connect p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.connect-form {
+  display: grid;
+  gap: 8px;
+}
+.connect-form .field {
+  margin-bottom: 0;
+}
+.connect-alt {
+  display: grid;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-size: 13px;
+}
+.connect-panel {
+  width: 320px;
+  padding: 10px;
+}
+
 /* ------------------------------------------------------------ type */
 
 h1,
@@ -1226,6 +1255,20 @@ fieldset:disabled .cup-opt {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.addr-box {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.addr-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.addr-row .addr {
+  flex: 1;
+  min-width: 0;
 }
 .addr {
   font-family: var(--mono);

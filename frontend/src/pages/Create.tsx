@@ -5,32 +5,36 @@ import { toUnits } from '../lib/format'
 import { navigate } from '../lib/router'
 import { claimHandle } from '../services/creators'
 import { useI18n } from '../i18n'
+import { useWallet } from '../wallet/useWallet'
 import { AccountSetup, useAccount } from '../components/AccountSetup'
 
 const HANDLE_RE = /^[a-z0-9_]{3,24}$/
 
 export function Create() {
   const { t } = useI18n()
-  const { address, account, refresh } = useAccount()
+  const { account, refresh } = useAccount()
+  const { wallet, connectExtension, connecting } = useWallet()
+  // Registering still goes through a browser wallet: its account pays the fee.
+  const cavosOnly = wallet?.kind === 'cavos'
   const [handle, setHandle] = useState(() => new URLSearchParams(window.location.search).get('handle') ?? '')
   const [price, setPrice] = useState(3)
   const [phase, setPhase] = useState<Phase | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const valid = HANDLE_RE.test(handle) && price > 0
-  const ready = !!address && !!account?.exists && account.hasUsdc
+  const ready = !!wallet && !cavosOnly && !!account?.exists && account.hasUsdc
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!address || !valid) return
+    if (!wallet || cavosOnly || !valid) return
     setError(null)
     try {
-      const claim = await claimHandle(address, handle, toUnits(price), setPhase)
+      const claim = await claimHandle(wallet, handle, toUnits(price), setPhase)
       if (!claim.ok) return setError(t.create[claim.reason])
       navigate(`/${handle}`)
     } catch (err) {
       console.error(`[create] claiming @${handle} failed`, err)
-      setError(t.errors[errorKey(err)])
+      setError(t.errors[errorKey(err, wallet.kind)])
     } finally {
       setPhase(null)
     }
@@ -53,10 +57,20 @@ export function Create() {
         </div>
 
         <div className="panel">
-          {!ready ? (
+          {cavosOnly ? (
             <>
               <h2 className="panel-title">{t.create.walletFirst}</h2>
-              <AccountSetup account={account} refresh={refresh} />
+              <div className="setup">
+                <p>{t.create.cavosNotYet}</p>
+                <button type="button" className="btn btn-primary btn-block" onClick={connectExtension} disabled={connecting}>
+                  {connecting ? t.nav.connecting : t.create.connectExtension}
+                </button>
+              </div>
+            </>
+          ) : !ready ? (
+            <>
+              <h2 className="panel-title">{t.create.walletFirst}</h2>
+              <AccountSetup account={account} refresh={refresh} extensionOnly />
             </>
           ) : (
             <form onSubmit={submit} className="form">

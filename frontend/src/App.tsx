@@ -26,6 +26,14 @@ function Shell() {
       <main id="main">
         {route.name === 'home' && <Home />}
         {route.name === 'create' && <Create />}
+        {/* Shown only until WalletProvider sends the page back to where the Google sign-in started. */}
+        {route.name === 'authCallback' && (
+          <section className="section page-top">
+            <p className="wrap muted" role="status">
+              {t.connect.signingIn}
+            </p>
+          </section>
+        )}
         {route.name === 'creator' && <CreatorPage key={route.handle} handle={route.handle} />}
       </main>
       <Footer />

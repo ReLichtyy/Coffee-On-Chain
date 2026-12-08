@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { USDC_FAUCET } from '../config'
 import { errorKey } from '../lib/contract'
 import type { ErrorKey, Phase } from '../lib/contract'
-import { addUsdcTrustline, fundWithFriendbot, loadAccount } from '../services/account'
+import { activateAccount, addUsdcTrustline, loadAccount } from '../services/account'
 import type { Account } from '../services/account'
+import type { Wallet } from '../wallet'
 import { useWallet } from '../wallet/useWallet'
 import { useI18n } from '../i18n'
+import { ConnectOptions } from './ConnectOptions'
 
 /** Loads the connected wallet's account (exists, USDC trustline, balances). */
 export function useAccount() {
@@ -27,47 +29,125 @@ export function useAccount() {
 /**
  * Walks the wallet up to being able to use USDC on testnet: connected,
  * account activated and USDC trustline added. `needUsdc` also asks for balance.
- * Renders nothing once everything is in place.
+ * A sponsored wallet (Cavos) gets the account and trustline automatically; a
+ * browser wallet does each step with a button. `extensionOnly` offers only
+ * browser wallets for connecting. Renders nothing once everything is in place.
  */
 export function AccountSetup({
   account,
   refresh,
   needUsdc = 0,
+  extensionOnly = false,
 }: {
   account: Account | null
   refresh: () => Promise<void>
   needUsdc?: number
+  extensionOnly?: boolean
 }) {
   const { t } = useI18n()
-  const { address, connect, connecting } = useWallet()
+  const { wallet, cavos } = useWallet()
   const [busy, setBusy] = useState<Phase | 'activating' | null>(null)
   const [error, setError] = useState<ErrorKey | null>(null)
 
-  async function run(fn: () => Promise<unknown>) {
+  /** With a `signal`, an aborted run leaves the state alone: whoever aborted it owns it. */
+  async function run(fn: () => Promise<unknown>, signal?: AbortSignal) {
     setError(null)
     try {
       await fn()
+      if (signal?.aborted) return
       await refresh()
     } catch (e) {
-      setError(errorKey(e))
+      if (signal?.aborted) return
+      console.error('[setup] preparing the account failed', e)
+      setError(errorKey(e, wallet?.kind))
     } finally {
-      setBusy(null)
+      if (!signal?.aborted) setBusy(null)
     }
   }
 
+  const needsUsdcSetup = !!account && (!account.exists || !account.hasUsdc)
+  const sponsoredSetup = !!wallet?.sponsored && needsUsdcSetup
+  // The address a sponsored setup has finished (or given up) for: until then the
+  // "Try again" way out stays hidden, so it does not flash before the first run.
+  const [triedFor, setTriedFor] = useState<string | null>(null)
+  // Runs the sponsored setup once per address on its own; afterwards it waits for "Try again".
+  const autoRan = useRef<string | null>(null)
+
+  // The sponsored setup in flight. It is aborted when the address changes (sign
+  // out, another wallet) or the component unmounts, so it stops calling Horizon
+  // and the relayer and never sets state for an address that is gone.
+  const sponsoredRun = useRef<AbortController | null>(null)
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  const address = wallet?.address ?? null
+  useEffect(
+    () => () => {
+      sponsoredRun.current?.abort()
+      sponsoredRun.current = null
+      // Lets the auto run start again: after a StrictMode remount, or back on this address later.
+      autoRan.current = null
+    },
+    [address],
+  )
+
+  function runSponsored(w: Wallet) {
+    sponsoredRun.current?.abort()
+    const ctrl = new AbortController()
+    sponsoredRun.current = ctrl
+    const { signal } = ctrl
+    setBusy('sending')
+    void run(() => prepareSponsored(w, signal), signal).finally(() => {
+      if (!signal.aborted) {
+        sponsoredRun.current = null
+        setTriedFor(w.address)
+      } else if (mounted.current && !sponsoredRun.current) {
+        // Aborted by an address change with nothing running for the new one: release the buttons.
+        setBusy(null)
+      }
+    })
+  }
+
+  useEffect(() => {
+    if (!sponsoredSetup || !wallet || autoRan.current === wallet.address) return
+    autoRan.current = wallet.address
+    runSponsored(wallet)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sponsoredSetup, wallet])
+
   const errorLine = error && <p className="error">{t.errors[error]}</p>
 
-  if (!address)
+  if (!wallet)
     return (
       <div className="setup">
-        <p>{t.setup.connect}</p>
-        <button className="btn btn-primary btn-block" onClick={connect} disabled={connecting}>
-          {connecting ? t.nav.connecting : t.setup.connectBtn}
-        </button>
+        {(extensionOnly || !cavos) && <p>{t.setup.connect}</p>}
+        <ConnectOptions extensionOnly={extensionOnly} />
       </div>
     )
 
+  if (wallet.kind === 'cavos' && cavos?.needsDeviceApproval) return <p className="setup error">{t.connect.deviceApproval}</p>
+
   if (!account) return <div className="setup muted">{t.setup.checking}</div>
+
+  // Not busy and still not ready: it failed (error shown) or the network has
+  // not caught up yet. Either way the person gets a way out.
+  if (sponsoredSetup)
+    return (
+      <div className="setup">
+        <p>{t.setup.cavosPreparing}</p>
+        {errorLine}
+        {!busy && triedFor === wallet.address && !error && <p className="muted">{t.setup.cavosSlow}</p>}
+        {!busy && triedFor === wallet.address && (
+          <button className="btn btn-primary btn-block" onClick={() => runSponsored(wallet)}>
+            {t.setup.retry}
+          </button>
+        )}
+      </div>
+    )
 
   if (!account.exists)
     return (
@@ -78,7 +158,7 @@ export function AccountSetup({
           disabled={!!busy}
           onClick={() => {
             setBusy('activating')
-            run(() => fundWithFriendbot(address))
+            run(() => activateAccount(wallet))
           }}
         >
           {busy ? t.setup.activating : t.setup.activateBtn}
@@ -91,7 +171,7 @@ export function AccountSetup({
     return (
       <div className="setup">
         <p>{t.setup.trust}</p>
-        <button className="btn btn-primary btn-block" disabled={!!busy} onClick={() => run(() => addUsdcTrustline(address, setBusy))}>
+        <button className="btn btn-primary btn-block" disabled={!!busy} onClick={() => run(() => addUsdcTrustline(wallet, setBusy))}>
           {busy === 'signing' ? t.setup.trustSigning : busy ? t.setup.trustAdding : t.setup.trustBtn}
         </button>
         {errorLine}
@@ -110,9 +190,78 @@ export function AccountSetup({
             {t.setup.haveThem}
           </button>
         </div>
-        <code className="addr">{address}</code>
+        <AddressBox address={wallet.address} />
       </div>
     )
 
   return null
+}
+
+/** Waits between account checks after the sponsored setup: Horizon can trail the relayer. */
+const SETTLE_DELAYS_MS = [1_000, 2_000, 3_000, 5_000]
+
+/**
+ * Account and USDC trustline through the relayer: no signature, no XLM. Skips
+ * the steps already done, so "Try again" is safe, then waits for Horizon to
+ * show the trustline. Stops between steps once `signal` aborts (a request
+ * already sent to the relayer still completes there).
+ */
+async function prepareSponsored(wallet: Wallet, signal: AbortSignal): Promise<void> {
+  const before = await loadAccount(wallet.address)
+  signal.throwIfAborted()
+  if (!before.exists) await activateAccount(wallet)
+  signal.throwIfAborted()
+  if (!before.hasUsdc) await addUsdcTrustline(wallet, () => {})
+  for (const ms of SETTLE_DELAYS_MS) {
+    signal.throwIfAborted()
+    const now = await loadAccount(wallet.address)
+    if (now.exists && now.hasUsdc) return
+    await sleep(ms, signal)
+  }
+  console.warn(`[setup] Horizon does not show the USDC trustline of ${wallet.address} yet; offering "Try again"`)
+}
+
+/** Resolves after `ms`, or rejects with the abort reason as soon as `signal` aborts. */
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason)
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(signal.reason)
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+/** The address to paste in the faucet, with a copy button. */
+function AddressBox({ address }: { address: string }) {
+  const { t } = useI18n()
+  const [copied, setCopied] = useState(false)
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(address)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1600)
+    } catch (err) {
+      // The address stays on screen to copy by hand.
+      console.error('[setup] copying the address failed', err)
+    }
+  }
+
+  return (
+    <div className="addr-box">
+      <span className="muted">{t.setup.yourAddress}</span>
+      <div className="addr-row">
+        <code className="addr">{address}</code>
+        <button type="button" className="btn btn-ghost" onClick={copy}>
+          {copied ? t.setup.copied : t.setup.copy}
+        </button>
+      </div>
+    </div>
+  )
 }
