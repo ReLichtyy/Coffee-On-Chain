@@ -1,0 +1,5 @@
+# Local SQLite database (and WAL files)
+*.db
+*.db-shm
+*.db-wal
+# target/ and .env are already ignored by the root .gitignore
