@@ -2,18 +2,180 @@
 
 Invitale un cafecito a cualquier creador, pagado en USDC sobre Stellar, con un recibo público y verificable.
 
-Proyecto para el [Pura Vida Hackathon](https://hackathon.oppialabs.com/) (Oppia Labs, BAF y Stellar).
+Proyecto para el [Pura Vida Hackathon](https://hackathon.oppialabs.com/) (Oppia Labs, BAF y Stellar). Corre en **Stellar testnet**: los USDC de la demo no tienen valor real.
+
+## Probalo
+
+| Qué | Dónde |
+|---|---|
+| App web | https://coffee-on-chain.vercel.app |
+| Creador de demo (propinas reales en testnet) | https://coffee-on-chain.vercel.app/cafecito_demo |
+| API (backend) | https://coffeeonchain-api.fly.dev (estado en [`/health`](https://coffeeonchain-api.fly.dev/health)) |
+| Contrato en el explorador | [stellar.expert (testnet)](https://stellar.expert/explorer/testnet/contract/CDSFQ3FBUTEEJO7B4K7LE4AEPGK2WHSCNUKDSJCEZJHURTTN7JRNXDBG) |
+| Código | https://github.com/ReLichtyy/Coffee-On-Chain |
+| Video de la demo | _TODO: link al video_ |
+| Pitch (slides) | _TODO: link a las slides_ ([guion](docs/entrega/pitch.md)) |
+| Borrador del SOW | [docs/entrega/sow.md](docs/entrega/sow.md) |
+
+Para propinar en testnet: entrá con tu email o Google (Cavos te crea la wallet) o conectá Freighter, pedí USDC de prueba en https://faucet.circle.com (red Stellar) y abrí `/cafecito_demo`.
+
+## El problema
+
+- Las plataformas de propinas con tarjeta se quedan con una comisión (la de la plataforma más la del procesador de pagos) y retienen el dinero hasta pagarle al creador.
+- En Latinoamérica muchas personas no tienen una tarjeta aceptada internacionalmente, y muchos creadores no pueden cobrar con esas plataformas.
+- El apoyo no se puede comprobar: "500 cafés" es un número que muestra la plataforma, no algo que cualquiera pueda verificar.
+- Las propinas cripto que existen suelen estar en redes donde la comisión de red se come una propina de 3 USD, o pasan por una plataforma que custodia los fondos.
+- Y el obstáculo más grande: casi nadie tiene una wallet de Stellar.
+
+## La solución
+
+CoffeeOnChain es un "Buy Me a Coffee" nativo de Stellar:
+
+- Cada creador tiene su página (`/tu_usuario`) con su precio del cafecito y un muro de propinas.
+- Quien apoya paga en USDC y **el dinero va directo de su wallet a la del creador, en la misma transacción**. Nuestro contrato nunca guarda saldo.
+- Cada propina emite un evento on-chain: el muro es un recibo público, con el link a la transacción de cada cafecito.
+- Quien no tiene wallet entra con email o Google y paga sin instalar nada y sin pagar comisión de red.
+- El creador puede abrir metas con garantía (el dinero espera en un escrow) y premiar a quienes más lo apoyan con una credencial verificable que desbloquea contenido exclusivo.
+
+Lema: **propinas verificables, personas privadas.**
+
+## Cómo funciona una propina
+
+1. El creador se registra en el contrato (`register`): usuario único y precio del cafecito, firmado con su wallet.
+2. Quien apoya elige cuántos cafecitos y un mensaje público opcional, y firma la llamada a `tip`.
+3. El contrato transfiere el USDC de quien paga al creador en esa misma transacción y emite un evento `tip`.
+4. El backend indexa los eventos del contrato y sirve el muro; cada recibo enlaza a su transacción en el explorador.
+
+`require_auth` en toda función que mueve dinero o cambia un perfil: nadie propina en nombre de otro ni edita un perfil ajeno.
+
+## Los tres tracks
+
+Cada integración tiene una función real en el producto ([decisión 0004](docs/decisiones/0004-integrar-los-tres-tracks.md)).
+
+### Cavos: login social y propina sin gas
+
+- Quien apoya entra con su **email (código) o con Google** y Cavos le crea una wallet embebida de Stellar (cuenta clásica `G...`). Sin seed phrase ni extensión.
+- El relayer de Cavos crea la cuenta, agrega la trustline de USDC y **paga la comisión de red de la propina**: quien apoya solo necesita USDC.
+- Freighter (vía Stellar Wallets Kit) sigue disponible para quien ya tiene wallet. Registrar una página de creador va con wallet de navegador por ahora.
+- Detalle: [decisión 0008](docs/decisiones/0008-cavos-kit-para-propinas.md).
+
+### Trustless Work: metas con escrow
+
+- El creador abre una meta ("50 USDC para la tableta; a cambio subo el tutorial") con objetivo y fecha límite.
+- Cada meta es un **escrow single-release** de Trustless Work con un hito. Los aportes van al escrow, no a nuestro contrato ni a la wallet del creador. Es la única excepción a "el dinero va directo".
+- Si se junta el objetivo antes de la fecha límite, el creador la marca cumplida y **la plataforma aprueba el hito y libera** los fondos al creador.
+- Si vence sin cumplirse, la plataforma abre una disputa y la resuelve **devolviendo a cada aportante** lo que puso, directo desde el escrow.
+- Trustless Work cobra 0,3 % al liberar y al devolver. Las metas se firman con Freighter (no está probado que Cavos firme el XDR de Trustless Work).
+- Detalle: [decisión 0011](docs/decisiones/0011-metas-trustless-work.md).
+
+### ACTA: credencial de supporter
+
+- Cada creador define un umbral (3 propinas por defecto, cada una de al menos un cafecito y mínimo 1 USDC) y un texto y link exclusivos, guardados **off-chain** con una firma de su wallet.
+- Al llegar al umbral, quien apoya pulsa "Reclamar credencial": el backend cuenta sus propinas indexadas y la plataforma emite una **credencial verificable "Supporter" de ACTA** en su bóveda. El supporter no firma ni paga nada para recibirla.
+- Para **ver el contenido exclusivo**, la wallet firma un mensaje (SEP-53 con Freighter, o `signMessage` con Cavos). No es una transacción y no cuesta nada; el backend entrega el contenido solo si esa wallet tiene la credencial.
+- Detalle: [decisión 0012](docs/decisiones/0012-credencial-supporter-acta.md).
+
+## Qué es público y qué no
+
+| Dato | Dónde |
+|---|---|
+| Monto, wallets, fecha, mensaje público de la propina | On-chain (evento del contrato), permanente |
+| Nombre, bio y foto del creador | Off-chain, en el backend; solo el dueño los edita, con una firma de su wallet |
+| Contenido exclusivo para supporters | Off-chain, en el backend; solo con credencial |
+| Credencial Supporter | On-chain en la bóveda ACTA del supporter, cifrada |
+| Título, descripción y prueba de una meta | On-chain, en el escrow |
+
+Regla completa: [decisión 0003](docs/decisiones/0003-que-es-publico-y-que-no.md).
+
+## Arquitectura
+
+```
+Navegador (frontend/, Vite + React)
+  · firma con Cavos (wallet embebida) o Freighter
+  · propina ──────────────► Contrato CoffeeOnChain (Soroban) ──► USDC directo al creador
+  · lee y pide XDR ───────► Backend (backend/, Rust + axum + SQLite, en Fly.io)
+                              · indexa los eventos del contrato y sirve el muro
+                              · habla con Trustless Work (metas) y ACTA (credenciales)
+                              · firma solo como plataforma (liberar, devolver, emitir)
+```
+
+- Lo que hace una persona (registrarse, propinar, aportar) lo firma su wallet en el navegador. El backend nunca firma por un usuario.
+- Las API keys de Trustless Work y ACTA, y las claves de plataforma, viven solo en los secretos del backend.
+
+Detalle completo, flujos y costuras: [docs/arquitectura.md](docs/arquitectura.md).
+
+## Contrato desplegado (testnet)
+
+| Pieza | Dirección |
+|---|---|
+| Contrato CoffeeOnChain | `CDSFQ3FBUTEEJO7B4K7LE4AEPGK2WHSCNUKDSJCEZJHURTTN7JRNXDBG` (desplegado cerca del ledger 6 086 000) |
+| USDC (SAC de Circle) | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
+| Emisor de USDC (Circle, testnet) | `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` |
+| Creador de demo | `/cafecito_demo` (`GDEDDZ3ELGQKIJISSB2GMLTDJIIQFWCZOV6KUMY5ZRJWDBRVEXFQE5RU`) |
+
+Funciones del contrato: `register`, `set_price`, `tip` y lecturas (`creator`, `resolve`, `support`, `token`, `creators`). Ver [contracts/README.md](contracts/README.md).
+
+## Correrlo local
+
+Requisitos: Node.js `^20.19.0` o `>=22.12.0` (lo pide Vite 8), Rust 1.94 o más nuevo para el backend y, solo para compilar o desplegar el contrato, la [Stellar CLI](https://developers.stellar.org/docs/tools/cli).
+
+**Frontend** (npm workspaces, desde la raíz):
+
+```bash
+npm install     # instala todo y compila los bindings del contrato (packages/coffee)
+npm run dev     # http://localhost:5173
+```
+
+Otros scripts de la raíz: `npm run build`, `npm run typecheck`, `npm run lint`. Las pruebas del frontend: `npm test -w frontend`. Variables opcionales en `frontend/.env.example` (`VITE_API_URL`, `VITE_CAVOS_APP_ID`, `VITE_CONTRACT_ID`); ver [frontend/README.md](frontend/README.md).
+
+**Backend:**
+
+```bash
+cd backend
+cp .env.example .env      # opcional: sin .env usa los valores de testnet
+cargo run                 # API en http://localhost:8080
+cargo test
+```
+
+Sin las claves de Trustless Work y ACTA, el backend indexa y sirve el muro igual; las metas y la emisión de credenciales responden 503 hasta configurarlas. Ver [backend/README.md](backend/README.md).
+
+**Contrato:**
+
+```bash
+cargo test                 # desde la raíz o contracts/coffee
+stellar contract build     # genera target/wasm32v1-none/release/coffee.wasm
+```
+
+Cómo desplegarlo y regenerar los bindings: [contracts/README.md](contracts/README.md).
+
+## Estado de la entrega
+
+_TODO (equipo): confirmar antes de entregar._
+
+- [x] Contrato desplegado en testnet.
+- [x] Frontend y backend publicados (URLs de arriba).
+- [x] Propinas directas y muro leído del backend (`/cafecito_demo` tiene propinas reales).
+- [x] Cavos: login con email o Google y propina sin gas.
+- [ ] Trustless Work: código en `main`; falta confirmar que las claves estén configuradas en producción y probar una meta de punta a punta.
+- [ ] ACTA: backend y frontend escritos, todavía sin desplegar (el 2026-12-08 la API de producción responde 404 en `/api/creators/{handle}/supporter`).
+
+## Entregables del hackathon
+
+- [Borrador del Scope of Work (SOW)](docs/entrega/sow.md)
+- [Guion del pitch](docs/entrega/pitch.md)
+- [Guion del video de la demo](docs/entrega/guion-video.md)
 
 ## Estructura
 
 | Carpeta | Qué tiene |
 |---|---|
 | [contracts/](contracts/) | Contrato Soroban (Rust) |
-| [frontend/](frontend/) | App web: página del creador y muro de cafecitos |
-| [backend/](backend/) | Backend en Rust: indexa los eventos del contrato y sirve la API de lectura |
+| [frontend/](frontend/) | App web: página del creador, muro, metas y credencial |
+| [backend/](backend/) | Backend en Rust: indexa los eventos del contrato, sirve la API y opera Trustless Work y ACTA |
+| [packages/](packages/) | Bindings TypeScript generados del contrato |
 | [widget/](widget/) | Widget incrustable de una línea (después del MVP) |
 | [scripts/](scripts/) | Deploy y utilidades de testnet |
-| [docs/](docs/) | Idea, hackathon, alcance, arquitectura, decisiones y plan de entrega |
+| [docs/](docs/) | Idea, hackathon, alcance, arquitectura, decisiones, plan y entregables |
 
 ## Documentación
 
@@ -23,9 +185,10 @@ Proyecto para el [Pura Vida Hackathon](https://hackathon.oppialabs.com/) (Oppia 
 - [Arquitectura](docs/arquitectura.md)
 - [Decisiones](docs/decisiones/README.md)
 - [Plan de entrega y checklist](docs/plan-entrega-2026-12.md)
+- [Entregables: SOW, pitch y guion del video](docs/entrega/)
 - [Cómo trabajamos](CONTRIBUTING.md)
 - [Guía para agentes de IA](AGENTS.md)
 
 ## Equipo
 
-_Pendiente._
+_Pendiente._ TODO (equipo): nombres y roles, si quieren publicarlos.
