@@ -37,6 +37,40 @@ Todas son opcionales; vacía o ausente usa el valor por defecto. Los valores de 
 | `RUST_LOG` | `info` | Filtro de logs |
 | `PLATFORM_SECRET` | vacío | Reservada para el futuro (ACTA). Hoy no se usa. Nunca la subas |
 
+## Despliegue (Fly.io)
+
+El backend corre en Fly.io con la imagen de `Dockerfile` y la configuración de `fly.toml` (los dos en esta carpeta). La base SQLite vive en un volumen (`coffee_data`, montado en `/data`), así que sobrevive a cada deploy.
+
+- **Una sola máquina.** Un volumen se conecta a una sola máquina y SQLite no se replica: no escales la app a más de 1 (`fly scale count 1` si alguna vez quedaron más). Fly crea una sola máquina en el primer deploy cuando la app tiene volumen.
+- **Siempre prendida.** `auto_stop_machines = "off"`: el indexador consulta el RPC en segundo plano y no puede apagarse por falta de tráfico. Si queda apagado más de unos 7 días, se pierden eventos (ver "Límites conocidos").
+- **Región `dfw` (Dallas):** la más cercana a Costa Rica entre las de Fly. `fly platform regions` lista las actuales.
+- **Variables:** `fly.toml` fija `DATABASE_URL=sqlite:///data/coffee.db` (tres barras: ruta absoluta) y `PORT=8080`. `RPC_URL`, `CONTRACT_ID` y `START_LEDGER` toman los valores de testnet de `src/config.rs`; agregalas en `[env]` solo para cambiarlos.
+
+Primera vez, con [flyctl](https://fly.io/docs/flyctl/install/) instalado y `fly auth login` hecho, desde `backend/`:
+
+```bash
+fly launch --no-deploy --copy-config        # crea la app con el fly.toml de acá (podés cambiar el nombre con --name)
+fly volumes create coffee_data --size 1 --region dfw
+fly deploy
+fly status                                  # una máquina, check de /health en verde
+curl https://coffeeonchain-api.fly.dev/health
+```
+
+Si `fly launch` cambia el nombre de la app, la URL pasa a ser `https://<nombre>.fly.dev`.
+
+Cuando el frontend tenga dominio en Vercel, descomentá `ALLOWED_ORIGIN` en `[env]` de `fly.toml` con ese origen exacto (por ejemplo `https://<proyecto>.vercel.app`, sin barra final; varios separados por coma) y corré `fly deploy` otra vez. No es secreto. Sin eso, el navegador bloquea las lecturas por CORS.
+
+Después:
+
+```bash
+fly deploy                                  # cada cambio del backend
+fly logs                                    # logs en vivo (indexador y API)
+fly ssh console                             # shell en la máquina (la base está en /data/coffee.db)
+fly secrets set PLATFORM_SECRET=S...        # cuando se use (ACTA). Nunca en fly.toml ni en el repo
+```
+
+**Contrato nuevo:** el backend se niega a arrancar si `CONTRACT_ID` cambia sobre la misma base (ver arriba). Después de redesplegar el contrato, cambiá `DATABASE_URL` en `fly.toml` a otro archivo (por ejemplo `sqlite:///data/coffee-v2.db`) o borrá `/data/coffee.db` con `fly ssh console`.
+
 ## Endpoints
 
 Errores: `{ "error": "<código>", "message": "<texto>" }` con `creator_not_found` (404), `invalid_address`, `invalid_cursor`, `invalid_query` (400) o `internal` (500).

@@ -34,6 +34,34 @@ Con `VITE_CAVOS_APP_ID` (dashboard de Cavos) la app ofrece entrar con email y c�
 - Orígenes permitidos: `http://localhost:5173` y el dominio de producción.
 - Social recovery activado (entrar de nuevo desde otro navegador recupera la misma wallet).
 
+## Despliegue (Vercel)
+
+El frontend se despliega en Vercel desde GitHub. `vercel.json` (en esta carpeta) ya trae los comandos: como el repo usa npm workspaces, instala y construye desde la raíz del repo, y manda toda ruta a `index.html` (el router es propio, incluida `/auth/callback`).
+
+Al importar el repo en Vercel (**Create New > Project**):
+
+| Ajuste | Valor |
+|---|---|
+| Root Directory | `frontend` |
+| Framework Preset | Vite (lo fija `vercel.json`) |
+| Install Command | `cd .. && npm ci` (de `vercel.json`, no hace falta tocarlo) |
+| Build Command | `cd .. && npm run build` (de `vercel.json`) |
+| Output Directory | `dist` (de `vercel.json`) |
+| Include files outside the root directory in the Build Step | Activado (viene así por defecto; sin eso no ve `packages/coffee` ni el lock de la raíz) |
+
+Variables de entorno (Production y Preview). Vite las mete en el build, así que después de cambiarlas hay que volver a desplegar:
+
+- `VITE_API_URL`: URL del backend en Fly, por ejemplo `https://coffeeonchain-api.fly.dev` (sin barra final). Obligatoria: sin ella la app no arranca.
+- `VITE_CAVOS_APP_ID`: App ID de Cavos (es público). Opcional; sin ella solo hay wallets de navegador.
+- `VITE_CONTRACT_ID`: solo si se usa otro contrato que el de `src/config.ts`.
+
+Con el dominio de Vercel ya asignado:
+
+1. Backend: poner ese origen en `ALLOWED_ORIGIN` de `backend/fly.toml` y `fly deploy` (ver "Despliegue" en `backend/README.md`). Sin eso, el navegador bloquea las lecturas por CORS.
+2. Cavos: agregar el dominio a los orígenes permitidos y `https://<dominio>/auth/callback` como callback URL exacta (ver arriba).
+
+Las previews de Vercel tienen otra URL por deploy: el backend y Cavos solo aceptan los orígenes que tengan listados, así que la demo se prueba en el dominio de producción.
+
 ## Estructura de `src`
 
 | Carpeta | Qué va |

@@ -94,7 +94,7 @@ Cosas que un lado asume del otro sin que nada lo verifique. Si tocás una, revis
 | Contrato CoffeeOnChain | testnet | `CDSFQ3FBUTEEJO7B4K7LE4AEPGK2WHSCNUKDSJCEZJHURTTN7JRNXDBG` (desplegado en el ledger ~6 086 000) |
 | USDC (SAC de Circle) | testnet | `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA` |
 | Creador de prueba | testnet | `/cafecito_demo` (`GDED…E5RU`) |
-| Frontend | | _pendiente_ |
-| Backend | | _pendiente_ |
+| Frontend | | Vercel, URL _pendiente_ (config en `frontend/vercel.json`) |
+| Backend | | Fly.io, URL _pendiente_ (config en `backend/fly.toml`) |
 
 Al desplegar, actualizá esta tabla en el mismo PR.
