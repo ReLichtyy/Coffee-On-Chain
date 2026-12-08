@@ -30,17 +30,17 @@ Nada se entrega hasta que todo esto esté tildado o recortado a propósito.
 | Gate | Responsable | Estado |
 |---|---|---|
 | Contrato desplegado en testnet, ID anotado en [arquitectura.md](arquitectura.md#dónde-está-desplegado) | Frederic | hecho |
-| Frontend publicado con URL pública | sin asignar | sin empezar |
-| Backend desplegado e indexando antes del 12-dic (el RPC guarda unos 7 días desde el deploy del contrato) | sin asignar | sin empezar |
-| Demo de punta a punta: crear creador, propinar, ver la propina en el muro | sin asignar | sin empezar |
-| Track Cavos integrado (pago con wallet embebida) | sin asignar | sin empezar |
-| Track ACTA integrado (credencial de supporter) | sin asignar | sin empezar |
-| Track Trustless Work integrado (metas en escrow) | sin asignar | sin empezar |
-| Revisar si cada track pide algo aparte para postularse a su premio | sin asignar | sin empezar |
-| Video o guion de la demo | sin asignar | sin empezar |
-| Pitch (slides) | sin asignar | sin empezar |
-| Borrador del scope of work con la plantilla oficial | sin asignar | sin empezar |
-| README con cómo correrlo y links a todo lo anterior | sin asignar | sin empezar |
-| Ningún secreto en el repo (claves, seeds, `.env`) | sin asignar | sin empezar |
+| Frontend publicado con URL pública | equipo | hecho |
+| Backend desplegado e indexando antes del 12-dic (el RPC guarda unos 7 días desde el deploy del contrato) | equipo | hecho |
+| Demo de punta a punta: crear creador, propinar, ver la propina en el muro | equipo | hecho |
+| Track Cavos integrado (pago con wallet embebida) | equipo | en curso (integrado en prod, falta prueba manual final) |
+| Track ACTA integrado (credencial de supporter) | equipo | hecho (E2E verificado en prod) |
+| Track Trustless Work integrado (metas en escrow) | equipo | hecho (E2E verificado en prod) |
+| Revisar si cada track pide algo aparte para postularse a su premio | sin asignar | pendiente |
+| Video o guion de la demo | sin asignar | en curso (guion listo, falta grabar) |
+| Pitch (slides) | sin asignar | en curso (guion listo, faltan slides y TODOs) |
+| Borrador del scope of work con la plantilla oficial | sin asignar | en curso (borrador listo, faltan TODOs y pasar a plantilla) |
+| README con cómo correrlo y links a todo lo anterior | equipo | en curso (faltan links finales a video y slides) |
+| Ningún secreto en el repo (claves, seeds, `.env`) | equipo | hecho |
 
 Al cambiar el estado de un gate, actualizá esta tabla en el mismo PR.

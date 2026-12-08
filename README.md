@@ -19,6 +19,18 @@ Proyecto para el [Pura Vida Hackathon](https://hackathon.oppialabs.com/) (Oppia 
 
 Para propinar en testnet: entrá con tu email o Google (Cavos te crea la wallet) o conectá Freighter, pedí USDC de prueba en https://faucet.circle.com (red Stellar) y abrí `/cafecito_demo`.
 
+### Tarjeta viva para README (embed accionable)
+
+Cualquier creador puede personalizar color, banner y muro desde su página en CoffeeOnChain y pegar su tarjeta viva en un `README.md` de GitHub. Los datos se leen directo del indexador on-chain y hacer clic abre la página para invitar un cafecito:
+
+[![CoffeeOnChain · @cafecito_demo](https://coffeeonchain-api.fly.dev/api/creators/cafecito_demo/card.svg?accent=leaf&banner=farm&wall=1)](https://coffee-on-chain.vercel.app/cafecito_demo)
+
+```markdown
+[![CoffeeOnChain · @cafecito_demo](https://coffeeonchain-api.fly.dev/api/creators/cafecito_demo/card.svg?accent=leaf&banner=farm&wall=1)](https://coffee-on-chain.vercel.app/cafecito_demo)
+```
+
+Parámetros opcionales del SVG: `accent` (`leaf`, `ink`, `roast`, `caramel`), `banner` (`farm`, `afternoon`, `mist`), `wall` (`0` o `1`) y `lang` (`es` o `en`).
+
 ## El problema
 
 - Las plataformas de propinas con tarjeta se quedan con una comisión (la de la plataforma más la del procesador de pagos) y retienen el dinero hasta pagarle al creador.
@@ -150,14 +162,13 @@ Cómo desplegarlo y regenerar los bindings: [contracts/README.md](contracts/READ
 
 ## Estado de la entrega
 
-_TODO (equipo): confirmar antes de entregar._
-
 - [x] Contrato desplegado en testnet.
 - [x] Frontend y backend publicados (URLs de arriba).
 - [x] Propinas directas y muro leído del backend (`/cafecito_demo` tiene propinas reales).
-- [x] Cavos: login con email o Google y propina sin gas.
-- [ ] Trustless Work: código en `main`; falta confirmar que las claves estén configuradas en producción y probar una meta de punta a punta.
-- [ ] ACTA: backend y frontend escritos, todavía sin desplegar (el 2026-12-08 la API de producción responde 404 en `/api/creators/{handle}/supporter`).
+- [x] Tarjeta SVG viva para incrustar en `README.md` (`GET /api/creators/{handle}/card.svg` y generador en la app).
+- [x] Cavos: login con email o Google y propina sin gas integrados en producción (pendiente última verificación manual con cuenta activa).
+- [x] Trustless Work: metas con escrow probadas de punta a punta en producción (`e2e_goals_a_lhmg` liberada en tx `c78c9626...`, `e2e_goals_b_lhmg` devuelta en tx `f9882783...`).
+- [x] ACTA: credencial Supporter y contenido exclusivo probados de punta a punta en producción (`e2e_acta_exf5kj`, emisión en tx `322696a3...`, verificación `valid` y acceso firmado SEP-53/Cavos).
 
 ## Entregables del hackathon
 
