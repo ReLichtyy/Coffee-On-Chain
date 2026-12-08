@@ -157,8 +157,9 @@ fn check_no_format_chars(field: &str, value: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-/// Unicode general category Cf (format), as of Unicode 15.1.
-fn is_format_char(c: char) -> bool {
+/// Unicode general category Cf (format), as of Unicode 15.1. Also used by
+/// the goals module for the texts a goal publishes.
+pub(crate) fn is_format_char(c: char) -> bool {
     matches!(
         u32::from(c),
         0x00AD

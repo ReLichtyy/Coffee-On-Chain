@@ -1,7 +1,5 @@
 //! HTTP routes of the creators module.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::StatusCode;
@@ -12,6 +10,7 @@ use serde::Deserialize;
 use super::model::{CreatorView, HandleOwner, Stats};
 use super::profile::{ProfileUpdate, PROFILE_BODY_MAX};
 use crate::app::AppState;
+use crate::clock::unix_now;
 use crate::error::ApiError;
 use crate::modules::tips::model::TipPage;
 
@@ -50,18 +49,6 @@ async fn put_profile(
         }
     })?;
     Ok(Json(state.creators.update_profile(&handle, &update, unix_now()).await?))
-}
-
-/// Seconds since the Unix epoch. A clock before 1970 reads as 0, which makes
-/// every signature stale instead of crashing the request.
-fn unix_now() -> i64 {
-    match SystemTime::now().duration_since(UNIX_EPOCH) {
-        Ok(elapsed) => i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX),
-        Err(err) => {
-            tracing::error!(error = %err, "system clock is before 1970");
-            0
-        }
-    }
 }
 
 #[derive(Debug, Deserialize)]

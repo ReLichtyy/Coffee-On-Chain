@@ -39,6 +39,34 @@ pub enum ApiError {
     /// The request body is larger than the route accepts.
     #[error("request body too large: {0}")]
     PayloadTooLarge(String),
+    /// Too many requests from this client in the current window.
+    #[error("too many requests; try again in {retry_after_secs} seconds")]
+    RateLimited { retry_after_secs: u64 },
+    /// Goals are off on this server (no Trustless Work key or platform keys).
+    #[error("goals are not available on this server")]
+    GoalsUnavailable,
+    #[error("goal not found")]
+    GoalNotFound,
+    #[error("transaction not found")]
+    TransactionNotFound,
+    #[error("invalid goal: {0}")]
+    InvalidGoal(String),
+    /// The signed XDR does not decode or is not the prepared transaction.
+    #[error("invalid transaction: {0}")]
+    InvalidTransaction(String),
+    /// The goal's state does not allow the action (already one live goal,
+    /// deadline passed, over the target, not funded yet...).
+    #[error("{0}")]
+    GoalConflict(String),
+    /// Trustless Work refused the request or could not be reached.
+    #[error("Trustless Work: {0}")]
+    TrustlessWork(String),
+    /// The transaction reached the network and failed there.
+    #[error("the transaction failed on-chain: {0}")]
+    TransactionFailed(String),
+    /// The RPC could not be read or did not confirm the transaction in time.
+    #[error("Stellar RPC: {0}")]
+    Chain(String),
     #[error(transparent)]
     Repo(#[from] RepoError),
 }
@@ -52,6 +80,13 @@ impl ApiError {
             }
             Self::InvalidSignature | Self::StaleSignature(_) => StatusCode::UNAUTHORIZED,
             Self::PayloadTooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
+            Self::GoalsUnavailable => StatusCode::SERVICE_UNAVAILABLE,
+            Self::GoalNotFound | Self::TransactionNotFound => StatusCode::NOT_FOUND,
+            Self::InvalidGoal(_) | Self::InvalidTransaction(_) => StatusCode::BAD_REQUEST,
+            Self::GoalConflict(_) => StatusCode::CONFLICT,
+            Self::TransactionFailed(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::TrustlessWork(_) | Self::Chain(_) => StatusCode::BAD_GATEWAY,
             Self::Repo(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -67,6 +102,16 @@ impl ApiError {
             Self::InvalidSignature => "invalid_signature",
             Self::StaleSignature(_) => "stale_signature",
             Self::PayloadTooLarge(_) => "payload_too_large",
+            Self::RateLimited { .. } => "rate_limited",
+            Self::GoalsUnavailable => "goals_unavailable",
+            Self::GoalNotFound => "goal_not_found",
+            Self::TransactionNotFound => "transaction_not_found",
+            Self::InvalidGoal(_) => "invalid_goal",
+            Self::InvalidTransaction(_) => "invalid_transaction",
+            Self::GoalConflict(_) => "goal_conflict",
+            Self::TrustlessWork(_) => "trustless_work_error",
+            Self::TransactionFailed(_) => "transaction_failed",
+            Self::Chain(_) => "chain_error",
             Self::Repo(_) => "internal",
         }
     }
@@ -88,10 +133,18 @@ impl IntoResponse for ApiError {
             }
             other => other.to_string(),
         };
+        let retry_after = match &self {
+            Self::RateLimited { retry_after_secs } => Some(*retry_after_secs),
+            _ => None,
+        };
         let body = ErrorBody {
             error: self.code(),
             message,
         };
-        (self.status(), Json(body)).into_response()
+        let mut response = (self.status(), Json(body)).into_response();
+        if let Some(secs) = retry_after {
+            response.headers_mut().insert(axum::http::header::RETRY_AFTER, secs.into());
+        }
+        response
     }
 }

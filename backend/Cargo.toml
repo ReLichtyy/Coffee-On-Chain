@@ -15,12 +15,24 @@ axum = "0.8.9"
 # Decodes wallet signatures. Already in the tree through stellar-xdr.
 base64 = "0.22.1"
 dotenvy = "0.15.7"
-# Ed25519 and SHA-256 for SEP-53 signed messages (profile edits). Already in
-# the tree through rustls.
+# HTTPS client for the Trustless Work API (modules::goals). Every crate in this
+# group is already in the tree through stellar-rpc-client (jsonrpsee-http-client),
+# with the same features: ring, never aws-lc-rs.
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", features = ["client", "http1"] }
+hyper-rustls = { version = "0.27.10", default-features = false, features = ["http1", "tls12", "logging", "ring"] }
+hyper-util = { version = "0.1.21", features = ["client-legacy", "tokio", "http1"] }
+# Ed25519 and SHA-256 for SEP-53 signed messages (profile edits) and for the
+# platform's signatures on goal transactions. Already in the tree through rustls.
 ring = "0.17.14"
+rustls = { version = "0.23.48", default-features = false, features = ["std", "tls12", "logging", "ring"] }
+rustls-platform-verifier = "0.5.3"
 serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.145"
 sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio", "migrate", "macros"] }
 stellar-rpc-client = "30.0.0"
+# Decodes the platform's secret seed (S...). Already in the tree through stellar-xdr.
+stellar-strkey = "1.0.1"
 stellar-xdr = { version = "30.0.0", features = ["std", "base64"] }
 thiserror = "2.0.17"
 tokio = { version = "1.52.3", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time"] }
@@ -29,5 +41,4 @@ tracing = "0.1.41"
 tracing-subscriber = { version = "0.3.20", features = ["env-filter", "fmt"] }
 
 [dev-dependencies]
-serde_json = "1.0.145"
 tower = { version = "0.5.2", features = ["util"] }

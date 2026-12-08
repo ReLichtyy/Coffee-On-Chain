@@ -1,15 +1,19 @@
-//! Goals: funding goals held in Trustless Work escrows.
+//! Goals: funding goals held in Trustless Work single-release escrows
+//! (docs/decisiones/0011).
 //!
-//! Not built yet. This module will index goal escrows (target, raised amount,
-//! state) and expose them read-only. Contributions are signed in the browser
-//! and go straight to the escrow, never through this backend or the contract.
-//! See docs/alcance-mvp.md before adding anything here.
+//! Contributions go to the goal's escrow, never to the CoffeeOnChain contract
+//! or to this backend. People sign their own transactions in the browser
+//! (deploy and completion by the creator, funding by contributors); the
+//! backend only signs as the platform (approve, release, dispute, resolve).
+//! Needs `TW_API_KEY`, `PLATFORM_SECRET` and `DISPUTE_RESOLVER_SECRET`;
+//! without them the write endpoints answer 503 and reads still work.
 
-use axum::Router;
-
-use crate::app::AppState;
-
-/// No routes yet.
-pub fn router() -> Router<AppState> {
-    Router::new()
-}
+pub mod chain;
+pub mod escrow;
+pub mod model;
+pub mod repository;
+pub mod routes;
+pub mod service;
+pub mod trustless;
+pub mod verify;
+pub mod worker;

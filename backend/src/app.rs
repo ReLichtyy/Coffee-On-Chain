@@ -15,46 +15,74 @@ use crate::error::{ApiError, RepoError};
 use crate::indexer::store;
 use crate::modules::creators::repository::SqliteCreatorRepository;
 use crate::modules::creators::service::CreatorService;
+use crate::modules::goals::chain::RpcChain;
+use crate::modules::goals::repository::SqliteGoalRepository;
+use crate::modules::goals::service::{GoalService, Runtime};
+use crate::modules::goals::trustless::HttpTwApi;
 use crate::modules::tips::repository::SqliteTipRepository;
 use crate::modules::tips::service::TipService;
 use crate::modules::{creators, goals, rewards, tips};
+use crate::rate_limit::RateLimiter;
 use crate::stellar::ledger_of_cursor;
 
 pub type Creators = CreatorService<SqliteCreatorRepository, SqliteTipRepository>;
 pub type Tips = TipService<SqliteTipRepository>;
+pub type Goals = GoalService<SqliteGoalRepository, SqliteCreatorRepository, HttpTwApi, RpcChain>;
+pub type GoalsRuntime = Runtime<HttpTwApi, RpcChain>;
 
 #[derive(Clone)]
 pub struct AppState {
     pub pool: SqlitePool,
     pub creators: Arc<Creators>,
     pub tips: Arc<Tips>,
+    pub goals: Arc<Goals>,
+    /// Shared by the goal endpoints that prepare a transaction.
+    pub prepare_limit: Arc<RateLimiter>,
+    /// For the endpoint that takes a signed transaction back and sends it.
+    pub submit_limit: Arc<RateLimiter>,
 }
 
 impl AppState {
+    /// State with goals off (reads only).
+    #[cfg(test)]
     pub fn new(pool: SqlitePool) -> Self {
+        Self::with_goals(pool, None)
+    }
+
+    /// `goals`: `None` when goals are off (see `config::GoalsSetting`).
+    pub fn with_goals(pool: SqlitePool, goals: Option<GoalsRuntime>) -> Self {
         let tips = TipService::new(SqliteTipRepository::new(pool.clone()));
         let creators = CreatorService::new(SqliteCreatorRepository::new(pool.clone()), tips.clone());
+        let goals = GoalService::new(
+            SqliteGoalRepository::new(pool.clone()),
+            SqliteCreatorRepository::new(pool.clone()),
+            goals,
+        );
         Self {
             pool,
             creators: Arc::new(creators),
             tips: Arc::new(tips),
+            goals: Arc::new(goals),
+            prepare_limit: Arc::new(RateLimiter::new(goals::routes::PREPARE_LIMIT_PER_MINUTE, 60)),
+            submit_limit: Arc::new(RateLimiter::new(goals::routes::SUBMIT_LIMIT_PER_MINUTE, 60)),
         }
     }
 }
 
 pub fn router(state: AppState, allowed_origins: Vec<HeaderValue>) -> Router {
-    // GET for reads; PUT only for the off-chain profile, which carries the
-    // owner's signature (on-chain writes are signed and sent by the browser).
+    // GET for reads; PUT for the off-chain profile, which carries the owner's
+    // signature; POST for goals, which prepare transactions and take them
+    // back signed by the wallet.
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::list(allowed_origins))
-        .allow_methods([Method::GET, Method::PUT])
+        .allow_methods([Method::GET, Method::PUT, Method::POST])
         .allow_headers([header::CONTENT_TYPE]);
 
     Router::new()
         .route("/health", get(health))
         .merge(creators::routes::router())
         .merge(tips::routes::router())
-        .merge(goals::router())
+        .merge(goals::routes::router())
         .merge(rewards::router())
         .with_state(state)
         .layer(cors)
@@ -423,6 +451,146 @@ mod tests {
             .expect("request");
         let response = app.oneshot(request).await.expect("response");
         assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    // -------------------------------------------------------------- goals
+
+    async fn post_json(app: Router, uri: &str, body: &serde_json::Value) -> (StatusCode, serde_json::Value) {
+        let request = Request::post(uri)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .expect("request");
+        let response = app.oneshot(request).await.expect("response");
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), 64 * 1024).await.expect("body");
+        (status, serde_json::from_slice(&bytes).expect("json"))
+    }
+
+    #[tokio::test]
+    async fn goal_reads_work_with_goals_off() {
+        let (status, body) = get_json(app().await, "/api/creators/ana/goal").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body["error"], "goal_not_found");
+
+        let (status, body) = get_json(app().await, "/api/creators/nobody/goal").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body["error"], "creator_not_found");
+
+        let (status, body) = get_json(app().await, "/api/goals/abc").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert_eq!(body["error"], "goal_not_found");
+    }
+
+    #[tokio::test]
+    async fn goal_writes_answer_503_when_goals_are_off() {
+        let goal = serde_json::json!({
+            "title": "Cámara", "description": "Review", "target": "500000000", "deadline": now() + 3600
+        });
+        let (status, body) = post_json(app().await, "/api/creators/ana/goal", &goal).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["error"], "goals_unavailable");
+
+        let contribute = serde_json::json!({ "contributor": "GANA", "amount": "100000" });
+        let (status, body) = post_json(app().await, "/api/goals/1/contribute", &contribute).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["error"], "goals_unavailable");
+
+        let (status, body) = post_json(app().await, "/api/goal-transactions/abc", &serde_json::json!({ "signedXdr": "x" })).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(body["error"], "goals_unavailable");
+    }
+
+    /// A POST from the client at `ip` (its socket's address).
+    fn post_from(uri: &str, ip: [u8; 4], body: &serde_json::Value) -> Request<Body> {
+        Request::post(uri)
+            .header(header::CONTENT_TYPE, "application/json")
+            .extension(axum::extract::ConnectInfo(std::net::SocketAddr::from((ip, 4000))))
+            .body(Body::from(body.to_string()))
+            .expect("request")
+    }
+
+    /// M6: prepare requests are limited per client; the 429 carries the
+    /// usual error body and Retry-After.
+    #[tokio::test]
+    async fn prepare_requests_are_rate_limited_per_client() {
+        let app = app().await;
+        let contribute = serde_json::json!({ "contributor": "GANA", "amount": "100000" });
+        let post = |ip: [u8; 4]| post_from("/api/goals/1/contribute", ip, &contribute);
+        for _ in 0..goals::routes::PREPARE_LIMIT_PER_MINUTE {
+            let response = app.clone().oneshot(post([203, 0, 113, 7])).await.expect("response");
+            assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE, "under the limit: goals are off");
+        }
+        let response = app.clone().oneshot(post([203, 0, 113, 7])).await.expect("response");
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        let retry_after: u64 = response.headers()[header::RETRY_AFTER]
+            .to_str()
+            .expect("ascii")
+            .parse()
+            .expect("seconds");
+        assert!((1..=60).contains(&retry_after), "{retry_after}");
+        let bytes = to_bytes(response.into_body(), 64 * 1024).await.expect("body");
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["error"], "rate_limited");
+        assert!(body["message"].as_str().is_some_and(|m| m.contains("try again")), "{body}");
+
+        // Another client is not affected; reads are never limited.
+        let response = app.clone().oneshot(post([198, 51, 100, 1])).await.expect("response");
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let (status, _) = get_json(app, "/api/creators/ana/goal").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    /// Sending signed transactions has its own limit per client: each one
+    /// may call Trustless Work and holds the goals lock while it confirms.
+    #[tokio::test]
+    async fn signed_transactions_are_rate_limited_per_client() {
+        let app = app().await;
+        let signed = serde_json::json!({ "signedXdr": "x" });
+        let post = |ip: [u8; 4]| post_from("/api/goal-transactions/abc", ip, &signed);
+        for _ in 0..goals::routes::SUBMIT_LIMIT_PER_MINUTE {
+            let response = app.clone().oneshot(post([203, 0, 113, 7])).await.expect("response");
+            assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE, "under the limit: goals are off");
+        }
+        let response = app.clone().oneshot(post([203, 0, 113, 7])).await.expect("response");
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        let bytes = to_bytes(response.into_body(), 64 * 1024).await.expect("body");
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["error"], "rate_limited");
+        // The prepare limit is a separate budget, and other clients are not affected.
+        let contribute = serde_json::json!({ "contributor": "GANA", "amount": "100000" });
+        let response = app
+            .clone()
+            .oneshot(post_from("/api/goals/1/contribute", [203, 0, 113, 7], &contribute))
+            .await
+            .expect("response");
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let response = app.oneshot(post([198, 51, 100, 1])).await.expect("response");
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[tokio::test]
+    async fn malformed_goal_bodies_are_typed_400s() {
+        let (status, body) = post_json(app().await, "/api/creators/ana/goal", &serde_json::json!({ "title": 1 })).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["error"], "invalid_goal");
+
+        let (status, body) = post_json(app().await, "/api/goal-transactions/abc", &serde_json::json!({ "xdr": "x" })).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["error"], "invalid_transaction");
+    }
+
+    #[tokio::test]
+    async fn cors_preflight_allows_post() {
+        let request = Request::options("/api/goals/1/contribute")
+            .header(header::ORIGIN, "http://localhost:5173")
+            .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
+            .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "content-type")
+            .body(Body::empty())
+            .expect("request");
+        let response = app().await.oneshot(request).await.expect("response");
+        assert!(response.status().is_success(), "{}", response.status());
+        let methods = response.headers()[header::ACCESS_CONTROL_ALLOW_METHODS].to_str().expect("ascii");
+        assert!(methods.contains("POST"), "{methods}");
     }
 
     #[tokio::test]

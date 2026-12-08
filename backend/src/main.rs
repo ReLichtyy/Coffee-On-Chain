@@ -1,14 +1,19 @@
 //! CoffeeOnChain backend: indexes the contract's events into SQLite and serves
 //! a read API for the frontend, plus the off-chain creator profile, written
-//! only with the owner's signed message. It never signs or sends transactions.
+//! only with the owner's signed message. It never signs for a user. For
+//! Trustless Work goals it prepares transactions for wallets to sign and signs
+//! only as the platform (docs/decisiones/0011).
 
 mod app;
+mod clock;
 mod config;
 mod db;
 mod error;
 mod indexer;
 mod modules;
+mod rate_limit;
 mod stellar;
+mod stellar_tx;
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::process::ExitCode;
@@ -19,11 +24,15 @@ use tokio::sync::watch;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::EnvFilter;
 
-use crate::app::{router, AppState};
-use crate::config::{Config, ConfigError};
+use crate::app::{router, AppState, GoalsRuntime};
+use crate::config::{Config, ConfigError, GoalsSetting};
 use crate::db::DbError;
 use crate::indexer::store::{self, ContractCheckError};
 use crate::indexer::Indexer;
+use crate::modules::goals::chain::RpcChain;
+use crate::modules::goals::service::Runtime;
+use crate::modules::goals::trustless::HttpTwApi;
+use crate::modules::goals::worker;
 
 #[derive(Debug, Error)]
 enum StartupError {
@@ -88,7 +97,13 @@ async fn run() -> Result<(), StartupError> {
         config.start_ledger,
         config.poll_interval,
     );
-    let indexer_task = tokio::spawn(indexer.run(shutdown_rx));
+    let indexer_task = tokio::spawn(indexer.run(shutdown_rx.clone()));
+
+    let state = AppState::with_goals(pool.clone(), goals_runtime(&config)?);
+    let goals_task = state
+        .goals
+        .enabled()
+        .then(|| tokio::spawn(worker::run(state.goals.clone(), worker::TICK_INTERVAL, shutdown_rx)));
 
     let addr = SocketAddr::from((Ipv4Addr::UNSPECIFIED, config.port));
     let listener = TcpListener::bind(addr)
@@ -96,8 +111,10 @@ async fn run() -> Result<(), StartupError> {
         .map_err(|source| StartupError::Bind { addr, source })?;
     tracing::info!(%addr, rpc = %config.rpc_url, contract = %config.contract_id, "api listening");
 
-    let app = router(AppState::new(pool.clone()), config.allowed_origins.clone());
-    let served = axum::serve(listener, app)
+    let app = router(state, config.allowed_origins.clone());
+    // Connect info gives the rate limit the client's address when the
+    // request did not come through Fly's proxy (local runs).
+    let served = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(shutdown_signal(shutdown_tx))
         .await
         .map_err(StartupError::Serve);
@@ -107,12 +124,64 @@ async fn run() -> Result<(), StartupError> {
     if let Err(err) = indexer_task.await {
         tracing::error!(error = %err, "indexer task panicked or was cancelled");
     }
+    if let Some(task) = goals_task {
+        if let Err(err) = task.await {
+            tracing::error!(error = %err, "goals worker panicked or was cancelled");
+        }
+    }
     pool.close().await;
     tracing::info!("backend stopped");
     served
 }
 
-/// Resolves on Ctrl+C (or SIGTERM on Unix) and tells the indexer to stop.
+/// Trustless Work client, RPC and platform keys for goals, or `None` (logged)
+/// when goals are off. Never logs a secret: only the platform addresses.
+fn goals_runtime(config: &Config) -> Result<Option<GoalsRuntime>, StartupError> {
+    let goals = match &config.goals {
+        GoalsSetting::Enabled(goals) => goals,
+        GoalsSetting::Disabled { reason, misconfigured } => {
+            if *misconfigured {
+                tracing::error!(%reason, "goals are OFF: fix the goals variables to enable them");
+            } else {
+                tracing::info!(%reason, "goals are off");
+            }
+            return Ok(None);
+        }
+    };
+    let tw = match HttpTwApi::new(&goals.tw_api_url, &goals.tw_api_key) {
+        Ok(tw) => tw,
+        Err(err) => {
+            tracing::error!(error = %err, "goals are OFF: could not build the Trustless Work client");
+            return Ok(None);
+        }
+    };
+    let chain = RpcChain::new(stellar_rpc_client::Client::new(&config.rpc_url)?);
+    let runtime = match Runtime::new(
+        tw,
+        chain,
+        goals.platform.clone(),
+        goals.dispute_resolver.clone(),
+        goals.network_passphrase.clone(),
+        goals.usdc_issuer.clone(),
+    ) {
+        Ok(runtime) => runtime,
+        Err(err) => {
+            tracing::error!(error = %err, "goals are OFF");
+            return Ok(None);
+        }
+    };
+    tracing::info!(
+        tw = %goals.tw_api_url,
+        platform = %goals.platform.address(),
+        dispute_resolver = %goals.dispute_resolver.address(),
+        usdc = %runtime.usdc_token,
+        "goals are on"
+    );
+    Ok(Some(runtime))
+}
+
+/// Resolves on Ctrl+C (or SIGTERM on Unix) and tells the indexer and the
+/// goals worker to stop.
 async fn shutdown_signal(shutdown_tx: watch::Sender<bool>) {
     let ctrl_c = async {
         if let Err(err) = tokio::signal::ctrl_c().await {
