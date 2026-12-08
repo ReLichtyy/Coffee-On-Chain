@@ -25,6 +25,7 @@ Qué merece un registro: elegir una librería o un servicio, la forma de los dat
 | [0005](0005-metas-en-escrow-propinas-directas.md) | Las metas usan escrow de Trustless Work; las propinas siguen directas | Aceptada |
 | [0006](0006-stack-del-frontend.md) | Contrato en Rust/Soroban, bindings TS generados, frontend Vite + React en Vercel | Aceptada (el punto "sin backend propio", reemplazado por 0007) |
 | [0007](0007-backend-monolito-rust.md) | Backend monolito en Rust (axum + SQLite) que indexa el contrato y guarda lo off-chain; las firmas de usuarios siguen en el navegador | Aceptada |
+| [0008](0008-cavos-kit-para-propinas.md) | Cavos con `@cavos/kit` 0.7.0 fijado, solo para propinar (email o Google); registrar sigue con Freighter | Aceptada (2026-12-07) |
 
 Todas se tomaron el 2026-12-05 salvo que el archivo diga otra cosa.
 

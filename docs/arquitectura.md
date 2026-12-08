@@ -5,10 +5,10 @@ Cómo encajan las piezas de CoffeeOnChain cuando corre: qué vive dónde, quién
 Estado: **MVP del hackathon en construcción**. Hoy existen:
 
 - El contrato, desplegado en testnet (ver [Dónde está desplegado](#dónde-está-desplegado)).
-- El frontend (`/`, `/crear`, `/:usuario`), que firma con Stellar Wallets Kit y lee del backend. Todavía sin publicar.
+- El frontend (`/`, `/crear`, `/:usuario`), que firma con Stellar Wallets Kit o propina con Cavos, y lee del backend. Todavía sin publicar.
 - El backend (`backend/`): indexador y API de lectura escritos, todavía sin compilar ni probar.
 
-Cavos, ACTA y Trustless Work todavía no están integrados. Lo marcado como _pendiente_ no está decidido; cuando se decida, va como un registro nuevo en [decisiones/](decisiones/README.md) y se actualiza acá.
+Cavos está integrado solo para propinar ([0008](decisiones/0008-cavos-kit-para-propinas.md)); ACTA y Trustless Work todavía no. Lo marcado como _pendiente_ no está decidido; cuando se decida, va como un registro nuevo en [decisiones/](decisiones/README.md) y se actualiza acá.
 
 ## Topología
 
@@ -18,8 +18,8 @@ Cavos, ACTA y Trustless Work todavía no están integrados. Lo marcado como _pen
 │   · página pública del creador: perfil, monto, muro         │
 │   · metas con barra de progreso                             │
 │   · interfaz Wallet (frontend/src/wallet/):                 │
-│       Cavos (wallet embebida)  ← principal, pendiente       │
-│       Stellar Wallets Kit (Freighter...)  ← hoy             │
+│       Cavos (wallet embebida)  ← propinas, si hay App ID    │
+│       Stellar Wallets Kit (Freighter...)  ← propinas y alta │
 └──────┬──────────────────────────────────────┬───────────────┘
        │ firma y envía                        │ lee (GET /api/...)
        │ (tip, register)                      │ pide XDR sin firmar
@@ -53,7 +53,7 @@ Quien propina elige monto y mensaje público opcional, firma una llamada a `tip`
 
 ### 2. Cavos: cómo se paga
 
-El camino principal para quien no tiene wallet de Stellar: entra con email o passkey y Cavos le crea una wallet embebida (cuenta clásica `G...`). Freighter queda para quien ya tiene una. Ver [0004](decisiones/0004-integrar-los-tres-tracks.md).
+El camino principal para quien no tiene wallet de Stellar: entra con email (código) o Google y Cavos le crea una wallet embebida (cuenta clásica `G...`); el relayer de Cavos crea la cuenta, agrega la trustline de USDC y paga la llamada a `tip`. Por ahora solo propinar va por Cavos; registrar una página sigue con Freighter, que también queda para quien ya tiene wallet. Ver [0004](decisiones/0004-integrar-los-tres-tracks.md) y [0008](decisiones/0008-cavos-kit-para-propinas.md).
 
 ### 3. ACTA: credencial de supporter
 
