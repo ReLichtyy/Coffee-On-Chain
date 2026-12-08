@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
-import { accountUrl, USDC_FAUCET, txUrl } from '../config'
+import { accountUrl, API_URL, USDC_FAUCET, txUrl } from '../config'
 import type { Tip } from '../api/tips'
 import type { CreatorWithProfile, Profile, RewardsSummary } from '../api/creators'
 import { errorKey } from '../lib/contract'
 import type { Creator, ErrorKey, Phase, Support } from '../lib/contract'
 import { ago, dateTime, shortAddress, usdc } from '../lib/format'
 import { linkProps } from '../lib/router'
-import { DEFAULT_LOOK } from '../lib/tipLook'
+import { DEFAULT_LOOK, readmeEmbedSnippet } from '../lib/tipLook'
+import type { TipLook } from '../lib/tipLook'
 import { loadCreatorPage } from '../services/creators'
 import { tipCreator } from '../services/tips'
 import { useWallet } from '../wallet/useWallet'
@@ -17,6 +18,7 @@ import { Icon } from '../components/Icon'
 import { ProfileEditor } from '../components/ProfileEditor'
 import { GoalSection } from '../components/GoalSection'
 import { PageNote } from '../components/PageNote'
+import { ReadmeEmbed } from '../components/ReadmeEmbed'
 import { Reveal } from '../components/Reveal'
 import { SupporterSection } from '../components/SupporterSection'
 import { TipBox } from '../components/TipBox'
@@ -33,7 +35,7 @@ type Load =
   | { state: 'ok'; owner: string; creator: Creator; profile: Profile; rewards: RewardsSummary }
 
 export function CreatorPage({ handle }: { handle: string }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { wallet } = useWallet()
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [tips, setTips] = useState<Tip[] | null>(null)
@@ -169,7 +171,10 @@ export function CreatorPage({ handle }: { handle: string }) {
         {ownerWallet && (
           <Reveal className="own-bar">
             <p>{t.creator.own}</p>
-            <WhereBar handle={creator.handle} />
+            <WhereBar
+              handle={creator.handle}
+              embed={readmeEmbedSnippet(window.location.origin, API_URL, creator.handle, { ...DEFAULT_LOOK, showWall: true }, lang)}
+            />
           </Reveal>
         )}
       </div>
@@ -208,6 +213,11 @@ export function CreatorPage({ handle }: { handle: string }) {
               onRewardsSaved={onRewardsSaved}
             />
           </Reveal>
+          {!ownerWallet && (
+            <Reveal>
+              <ReadmeEmbed handle={creator.handle} collapsible />
+            </Reveal>
+          )}
         </div>
       </div>
     </div>
@@ -295,12 +305,13 @@ function Wall({ tips, freshTx }: { tips: Tip[] | null; freshTx: string | null })
 }
 
 /**
- * The owner's own tip box with the customisation bar. Visual only: nothing
- * is saved, and the card says so. The page link is already in the owner bar.
+ * The owner's own tip box with the customisation bar and live README embed.
+ * Changing color, banner or wall updates the Markdown card preview below.
  */
 function BoxPreview({ creator, name, avatar, tips }: { creator: Creator; name: string; avatar: ReactNode; tips: Tip[] | null }) {
   const { t } = useI18n()
   const headingId = useId()
+  const [look, setLook] = useState<TipLook>({ ...DEFAULT_LOOK, showWall: true })
   const wall: WallPeekRow[] = (tips ?? []).slice(0, 2).map((tip) => ({ message: tip.message, amount: usdc(tip.amount) }))
   return (
     <section className="card form" aria-labelledby={headingId}>
@@ -317,7 +328,10 @@ function BoxPreview({ creator, name, avatar, tips }: { creator: Creator; name: s
         avatar={avatar}
         price={Number(usdc(creator.price))}
         wall={wall}
+        look={look}
+        onLookChange={setLook}
       />
+      <ReadmeEmbed handle={creator.handle} look={look} />
     </section>
   )
 }

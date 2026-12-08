@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TipAccent } from './tipLook'
-import { accentOf, DEFAULT_LOOK, pageAddress, TIP_ACCENTS, TIP_BANNERS, widgetSnippet } from './tipLook'
+import { accentOf, cardSvgUrl, DEFAULT_LOOK, pageAddress, readmeEmbedSnippet, TIP_ACCENTS, TIP_BANNERS, widgetSnippet } from './tipLook'
 
 describe('tip look', () => {
   it('defaults to the leaf accent, the farm banner, the message on and the wall off', () => {
@@ -29,5 +29,21 @@ describe('page address and widget snippet', () => {
 
   it('embeds the handle in the one-line script', () => {
     expect(widgetSnippet('coffeeonchain.app', 'ana_draws')).toBe('<script src="coffeeonchain.app/w.js" data-user="ana_draws"></script>')
+  })
+
+  it('builds the live SVG card URL and clickable Markdown embed with look params', () => {
+    const svg = cardSvgUrl('https://api.example/', 'cafecito_demo', { accent: 'roast', banner: 'afternoon', showWall: true }, 'en')
+    expect(svg).toBe('https://api.example/api/creators/cafecito_demo/card.svg?accent=roast&banner=afternoon&wall=1&lang=en')
+
+    const md = readmeEmbedSnippet(
+      'https://coffee-on-chain.vercel.app/',
+      'https://api.example',
+      'cafecito_demo',
+      { accent: 'leaf', banner: 'farm', showWall: false },
+      'es',
+    )
+    expect(md).toBe(
+      '[![CoffeeOnChain · @cafecito_demo](https://api.example/api/creators/cafecito_demo/card.svg?accent=leaf&banner=farm)](https://coffee-on-chain.vercel.app/cafecito_demo)',
+    )
   })
 })

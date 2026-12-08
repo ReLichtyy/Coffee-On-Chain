@@ -46,3 +46,30 @@ export function pageAddress(host: string, handle: string): string {
 export function widgetSnippet(host: string, handle: string): string {
   return `<script src="${host}/w.js" data-user="${handle}"></script>`
 }
+
+/** Live SVG creator card URL built from the chosen visual look. */
+export function cardSvgUrl(
+  apiBase: string,
+  handle: string,
+  look: Pick<TipLook, 'accent' | 'banner' | 'showWall'>,
+  lang: 'es' | 'en' = 'es',
+): string {
+  const base = apiBase.replace(/\/+$/, '')
+  const params = new URLSearchParams({ accent: look.accent, banner: look.banner })
+  if (look.showWall) params.set('wall', '1')
+  if (lang !== 'es') params.set('lang', lang)
+  return `${base}/api/creators/${encodeURIComponent(handle)}/card.svg?${params.toString()}`
+}
+
+/** Clickable Markdown embed for a GitHub README or blog post. */
+export function readmeEmbedSnippet(
+  origin: string,
+  apiBase: string,
+  handle: string,
+  look: Pick<TipLook, 'accent' | 'banner' | 'showWall'>,
+  lang: 'es' | 'en' = 'es',
+): string {
+  const page = `${origin.replace(/\/+$/, '')}/${encodeURIComponent(handle)}`
+  const svg = cardSvgUrl(apiBase, handle, look, lang)
+  return `[![CoffeeOnChain · @${handle}](${svg})](${page})`
+}

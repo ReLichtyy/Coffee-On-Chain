@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { DEFAULT_LOOK } from '../lib/tipLook'
+import { API_URL } from '../config'
+import { useI18n } from '../i18n'
+import { DEFAULT_LOOK, readmeEmbedSnippet } from '../lib/tipLook'
 import type { TipLook } from '../lib/tipLook'
 import { TipBox } from './TipBox'
 import type { WallPeekRow } from './TipBox'
@@ -9,9 +11,8 @@ import { WhereBar } from './WhereBar'
 
 /**
  * Editor-like canvas around a demo tip box: where the page lives on top, the
- * box in the middle, the customisation toolbar below. Everything is local
- * state; nothing is paid or saved. The home hero uses the tall version;
- * `flat` fits it inside a column (the create preview).
+ * box in the middle, the customisation toolbar below. The home hero uses the
+ * tall version; `flat` fits it inside a column (the create and owner previews).
  */
 export function TipStage({
   name,
@@ -21,9 +22,12 @@ export function TipStage({
   price,
   wall,
   where = true,
+  readme = false,
   widget = false,
   flat = false,
   initialLook = DEFAULT_LOOK,
+  look: controlledLook,
+  onLookChange,
 }: {
   name: string
   handle: string
@@ -35,15 +39,27 @@ export function TipStage({
   wall?: WallPeekRow[]
   /** Show the link bar on top (off when the page already shows it, e.g. the owner's preview). */
   where?: boolean
+  /** Show the live README Markdown embed tab in the bar on top. */
+  readme?: boolean
   /** Show the Widget tab (home demo only). */
   widget?: boolean
   flat?: boolean
   initialLook?: TipLook
+  look?: TipLook
+  onLookChange?: (look: TipLook) => void
 }) {
-  const [look, setLook] = useState(initialLook)
+  const { lang } = useI18n()
+  const [localLook, setLocalLook] = useState(initialLook)
+  const look = controlledLook ?? localLook
+  const setLook = (next: TipLook) => {
+    if (controlledLook === undefined) setLocalLook(next)
+    onLookChange?.(next)
+  }
+  const embed = readme ? readmeEmbedSnippet(window.location.origin, API_URL, handle, look, lang) : undefined
+
   return (
     <div className={`tip-stage ${flat ? 'is-flat' : ''}`}>
-      {where && <WhereBar handle={handle} widget={widget} />}
+      {where && <WhereBar handle={handle} embed={embed} widget={widget} />}
       <TipBox
         demo
         name={name}

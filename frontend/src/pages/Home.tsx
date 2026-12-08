@@ -48,6 +48,7 @@ export function Home() {
         </Reveal>
         <Reveal className="hero-vis" delay={2}>
           <TipStage
+            readme
             widget
             name={DEMO.name}
             handle={DEMO.handle}
