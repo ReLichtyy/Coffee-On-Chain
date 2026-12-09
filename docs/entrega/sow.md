@@ -12,7 +12,7 @@ Lo marcado como **TODO** solo lo sabe el equipo. Lo marcado como **propuesta** e
 | Builder / Team Name | Coffee On Chain. Integrantes: Frederic Jasmin (contrato Soroban y marca), Joshua Calero (backend, despliegue e integración de Cavos, ACTA y Trustless Work) y Elías Castro Soto (frontend, reestructuración y QA) |
 | Primary Contact (Name + Email) | Joshua Calero (el email está solo en la versión de Google Docs, no en el repo público) |
 | Ambassador Chapter | Costa Rica (el referido del hackathon lo da BAF, Blockchain Acceleration Foundation) |
-| Ambassador Chapter Lead | Alejandra Vargas (según la página del capítulo de Costa Rica del Stellar Ambassador Program) |
+| Ambassador Chapter Lead | Daniela Henao |
 | Date Submitted | 2026-12-08 |
 | Suggested Sprint Start Date | Propuesta: 2027-01-11, o el lunes siguiente a la aprobación |
 
