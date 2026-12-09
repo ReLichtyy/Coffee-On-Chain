@@ -67,8 +67,14 @@ export function Backdrop({ floaters = false }: { floaters?: boolean }) {
         <div className="floaters">
           {FLOATERS.map(([shape, left, top, s, rot, tone, blur, delay], i) => {
             const style = { left: `${left}%`, top, ...size(shape, s), '--r': `${rot}deg`, '--d': `${delay}s` } as CSSProperties
+            const mid = left > 20 && left < 80
             return (
-              <svg key={i} className={`fl tone-${tone} ${blur ? `blur-${blur}` : ''}`} style={style} viewBox={SHAPES[shape].viewBox}>
+              <svg
+                key={i}
+                className={`fl tone-${tone}${blur ? ` blur-${blur}` : ''}${mid ? ' fl-mid' : ''}`}
+                style={style}
+                viewBox={SHAPES[shape].viewBox}
+              >
                 {SHAPES[shape].body}
               </svg>
             )

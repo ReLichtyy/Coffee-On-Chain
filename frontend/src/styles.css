@@ -907,10 +907,18 @@ h3 {
   filter: grayscale(0.6) brightness(1.04);
 }
 
-/* Username field: prefix + username + action in one pill. */
+/* Username field: prefix + username + action. Stays a single pill when wide
+   enough for host, handle and CTA with clear separation; stacks into a two-row
+   card inside narrower columns (hero sidebar, phones) so the input never
+   crowds or clips against the button. */
+.claim-wrap {
+  container-type: inline-size;
+  container-name: claim;
+}
 .claim {
   display: flex;
   align-items: center;
+  gap: 12px;
   height: 60px;
   padding: 6px 6px 6px 20px;
   border-radius: 999px;
@@ -928,23 +936,42 @@ h3 {
 .claim:has(input:focus-visible) {
   outline-color: var(--accent-ink);
 }
-.claim .pre {
+.claim-field {
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  cursor: text;
+}
+.claim .pre {
+  display: inline-flex;
+  align-items: baseline;
+  flex: 0 1 auto;
+  min-width: 0;
   font-family: var(--mono);
-  font-size: 16px;
+  font-size: 15px;
   color: var(--text-3);
   white-space: nowrap;
 }
+.claim .pre-host {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.claim .pre-slash {
+  flex: none;
+}
 .claim input {
-  flex: 1;
-  min-width: 10ch;
+  flex: 1 1 11ch;
+  min-width: 11ch;
+  width: 0;
   height: 100%;
   border: 0;
+  padding: 0 0 0 1px;
   background: transparent;
   outline: 0;
-  font: 500 16px var(--mono);
+  font: 500 15px var(--mono);
   color: var(--text);
 }
 .claim input::placeholder {
@@ -958,6 +985,37 @@ h3 {
   font-size: 13.5px;
   color: var(--text-3);
   margin: 10px 0 0 22px;
+}
+@container claim (max-width: 540px) {
+  .claim {
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 30px;
+  }
+  .claim-field {
+    flex: none;
+    height: 46px;
+    padding: 0 16px;
+  }
+  .claim .btn {
+    width: 100%;
+  }
+}
+@container claim (max-width: 380px) {
+  .claim-field {
+    height: 44px;
+    padding: 0 12px;
+  }
+  .claim .pre,
+  .claim input {
+    font-size: 14px;
+  }
+  .claim-help {
+    margin-left: 18px;
+  }
 }
 
 /* Background light and drifting beans, leaves and rings (components/Backdrop.tsx). */
@@ -1616,8 +1674,8 @@ h3 {
   line-height: 1.5;
   color: var(--text-2);
 }
-.hero-e .claim {
-  width: min(540px, 100%);
+.hero-e .claim-wrap {
+  width: min(580px, 100%);
   margin-top: 34px;
 }
 .hero-alt {
@@ -2211,16 +2269,16 @@ h3 {
   max-width: 15ch;
   margin: 0 auto;
 }
-.cta .claim {
+.cta .claim-wrap {
   position: relative;
   z-index: 1;
-  width: min(540px, 100%);
+  width: min(580px, 100%);
   margin: 32px auto 0;
+}
+.cta .claim {
   text-align: left;
 }
 .cta .claim-help {
-  position: relative;
-  z-index: 1;
   margin-left: 0;
   color: var(--ink-2);
 }
@@ -3994,33 +4052,52 @@ h3 {
 @media (max-width: 1180px) {
   .hero-e {
     grid-template-columns: minmax(0, 1fr);
-    gap: 48px;
+    gap: 44px;
     min-height: 0;
     padding-top: 40px;
   }
+  .hero-copy {
+    width: min(640px, 100%);
+    justify-self: center;
+    text-align: center;
+  }
   .hero-e h1 {
-    font-size: clamp(56px, 7vw, 100px);
+    font-size: clamp(44px, 7.2vw, 84px);
+  }
+  .hero-lead {
+    margin-inline: auto;
+  }
+  .hero-e .claim-wrap {
+    margin-inline: auto;
+  }
+  .hero-e .claim {
+    text-align: left;
+  }
+  .hero-e .claim-help {
+    margin-left: 0;
+    text-align: center;
+  }
+  .hero-alt {
+    justify-content: center;
   }
   .hero-vis {
     width: min(640px, 100%);
     justify-self: center;
+    min-height: 0;
+  }
+  .fl-mid {
+    display: none;
   }
 }
 
 @media (max-width: 900px) {
   .hero-e {
-    gap: 44px;
+    gap: 40px;
     padding-top: 28px;
     padding-bottom: 24px;
   }
-  .hero-e h1 {
-    font-size: 52px;
-  }
   .hero-lead {
     font-size: 17.5px;
-  }
-  .hero-vis {
-    min-height: 0;
   }
   .tip-stage {
     gap: 14px;
@@ -4101,37 +4178,12 @@ h3 {
     align-items: center;
     min-height: 40px;
   }
-  .fl.tone-line,
-  .fl.blur-3 {
+  .floaters {
     display: none;
   }
 }
 
-/* Phones: the claim form stacks (field on top, full-width button) and the
-   tip box gives its content more room. */
-@media (max-width: 600px) {
-  .claim {
-    height: auto;
-    flex-wrap: wrap;
-    border-radius: 22px;
-    padding: 8px 8px 8px 18px;
-  }
-  .claim .pre,
-  .claim input {
-    font-size: 14px;
-  }
-  .claim input {
-    height: 44px;
-  }
-  .claim .btn {
-    width: 100%;
-    margin-top: 6px;
-  }
-  .claim-help {
-    margin-left: 4px;
-  }
-}
-
+/* Narrow phones: the tip box gives its content more room. */
 @media (max-width: 480px) {
   .tipw-body {
     padding: 0 16px 18px;
