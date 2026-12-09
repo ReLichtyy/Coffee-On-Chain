@@ -741,7 +741,7 @@ mod tests {
         assert_eq!(body["error"], "invalid_profile");
     }
 
-    /// `PUT` rewards signed with `sign` and tagged `scheme` (none: left out of the body).
+    /// `PUT` rewards signed with `sign` at the current time and tagged `scheme` (none: left out of the body).
     async fn put_rewards_signed(
         app: Router,
         owner: &TestWallet,
@@ -749,7 +749,18 @@ mod tests {
         scheme: Option<&str>,
         sign: fn(&TestWallet, &str) -> String,
     ) -> (StatusCode, serde_json::Value) {
-        let ts = now();
+        put_rewards_signed_at(app, owner, rewards, scheme, sign, now()).await
+    }
+
+    /// Like [`put_rewards_signed`], with the signed timestamp `ts` chosen by the caller.
+    async fn put_rewards_signed_at(
+        app: Router,
+        owner: &TestWallet,
+        rewards: &Rewards,
+        scheme: Option<&str>,
+        sign: fn(&TestWallet, &str) -> String,
+        ts: i64,
+    ) -> (StatusCode, serde_json::Value) {
         let mut body = serde_json::json!({
             "threshold": rewards.threshold,
             "exclusiveText": rewards.exclusive_text,
@@ -785,6 +796,38 @@ mod tests {
             assert_eq!(status, StatusCode::UNAUTHORIZED, "{scheme:?}: {body}");
             assert_eq!(body["error"], "invalid_signature");
         }
+    }
+
+    #[tokio::test]
+    async fn an_unknown_signature_scheme_on_rewards_is_a_typed_400() {
+        let owner = TestWallet::new(1);
+        let app = app_with_owner(&owner.address).await;
+        let (status, body) = put_rewards_signed(app, &owner, &vip(), Some("passkey"), TestWallet::sign_cavos).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(body["error"], "invalid_rewards");
+    }
+
+    #[tokio::test]
+    async fn cavos_rewards_signatures_expire_and_cannot_be_replayed() {
+        let owner = TestWallet::new(1);
+        let app = app_with_owner(&owner.address).await;
+        let owner_ref = &owner;
+        let put = |app: Router, ts: i64| async move {
+            put_rewards_signed_at(app, owner_ref, &vip(), Some("cavos"), TestWallet::sign_cavos, ts).await
+        };
+
+        // Signed outside the freshness window: rejected before it is saved.
+        let (status, body) = put(app.clone(), now() - 600).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+        assert_eq!(body["error"], "stale_signature");
+
+        // The same signed request twice: the second one is a replay.
+        let ts = now();
+        let (status, body) = put(app.clone(), ts).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let (status, body) = put(app, ts).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+        assert_eq!(body["error"], "stale_signature");
     }
 
     #[tokio::test]
