@@ -18,7 +18,7 @@ export function StepCard({
   vizHidden?: boolean
 }) {
   return (
-        <Card as="li" className="step" hover="lift">
+    <Card as="li" className="step" hover="lift">
       <div className="step-viz" aria-hidden={vizHidden ? 'true' : undefined}>
         {visual}
       </div>
