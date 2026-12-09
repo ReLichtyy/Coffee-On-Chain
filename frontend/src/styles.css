@@ -1129,6 +1129,10 @@ h3 {
   padding: 0 22px 20px;
 }
 .tipw-id {
+  /* The banner variants use `filter`, which paints the banner above
+     non-positioned siblings: keep the avatar that overlaps it on top. */
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: flex-start;
   gap: 12px;
