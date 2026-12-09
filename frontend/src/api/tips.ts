@@ -22,9 +22,6 @@ export interface TipPage {
   nextCursor: string | null
 }
 
-/** Largest page the backend serves (MAX_PAGE_SIZE in tips/service.rs). */
-export const MAX_TIP_PAGE = 100
-
 function toTip(value: unknown): Tip {
   const obj = record(value, 'tip')
   return {

@@ -5,6 +5,7 @@ import { LogoMark } from '../../../components/Logo'
 import { Reveal } from '../../../components/Reveal'
 import { TipStage } from '../../../components/TipStage'
 import { useI18n } from '../../../i18n'
+import { money, toUnits } from '../../../lib/format'
 import { linkProps } from '../../../lib/router'
 import { pageAddress } from '../../../lib/tipLook'
 import { Accent } from '../components/Accent'
@@ -14,7 +15,8 @@ import { TrackCard } from '../components/TrackCard'
 import { DEMO } from '../demo'
 
 export function HomePage() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const price = toUnits(DEMO.price)
   const host = window.location.host
   return (
     <div className="home">
@@ -39,14 +41,13 @@ export function HomePage() {
         <Reveal className="hero-vis" delay={2}>
           <TipStage
             readme
-            widget
             name={DEMO.name}
             handle={DEMO.handle}
             subtitle={t.demo.role}
             price={DEMO.price}
             wall={[
-              { message: t.demo.peek[0], amount: '3.00' },
-              { message: t.demo.peek[1], amount: '15.00' },
+              { message: t.demo.peek[0], amount: money(price, lang) },
+              { message: t.demo.peek[1], amount: money(price * 5n, lang) },
             ]}
           />
         </Reveal>
@@ -71,7 +72,7 @@ export function HomePage() {
                   <b>{DEMO.handle}</b>
                   <i>{t.steps.create}</i>
                 </div>
-                <span className="mini mini-price">{t.creator.price(DEMO.price.toFixed(2))}</span>
+                <span className="mini mini-price">{t.creator.price(money(price, lang))}</span>
               </div>
             }
           />
@@ -97,7 +98,7 @@ export function HomePage() {
             item={t.steps.items[2]}
             visual={
               <div className="mini mini-tip">
-                <span className="plus">+{(DEMO.price * 3).toFixed(2)} USDC</span>
+                <span className="plus">+{money(price * 3n, lang)} USDC</span>
                 <span className="when">
                   {t.ticket.justNow} · {t.creator.txShort}
                 </span>

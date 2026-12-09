@@ -1,11 +1,10 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { SyntheticEvent } from 'react'
-import type { Messages } from '../i18n/en'
 import { useI18n } from '../i18n'
 import { useWallet } from '../wallet/useWallet'
+import { connectErrorKey } from '../wallet/connectError'
+import { FREIGHTER_URL, isFreighterInstalled } from '../wallet/stellarWalletsKit'
 import { Icon } from './Icon'
-
-type ConnectError = keyof Messages['connect']['errors']
 
 /**
  * Cavos email codes: 9 letters or digits. The SDK lowercases them and drops
@@ -16,12 +15,39 @@ type ConnectError = keyof Messages['connect']['errors']
 const EMAIL_CODE_LENGTH = 9
 const normalizeCode = (raw: string) => raw.toLowerCase().replace(/[\s-]/g, '').slice(0, EMAIL_CODE_LENGTH)
 
-/** Maps a Cavos sign-in error (English text from the SDK) to a translatable key. */
-function connectErrorKey(text: string): ConnectError {
-  if (/wrong or has expired/i.test(text)) return 'codeRejected'
-  if (/not supported yet/i.test(text)) return 'emailUnsupported'
-  if (/wait a minute|too many attempts/i.test(text)) return 'cooldown'
-  return 'generic'
+/** Whether this browser lacks Freighter: false until the check answers. */
+function useFreighterMissing(): boolean {
+  const [missing, setMissing] = useState(false)
+  useEffect(() => {
+    let live = true
+    isFreighterInstalled().then(
+      (installed) => live && setMissing(!installed),
+      (err: unknown) => {
+        console.error('[connect] checking for Freighter failed; offering the install link', err)
+        if (live) setMissing(true)
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [])
+  return missing
+}
+
+/** Under the browser wallet button: where to get Freighter when it is missing, and the network to use. */
+function ExtensionHelp() {
+  const { t } = useI18n()
+  const freighterMissing = useFreighterMissing()
+  return (
+    <div className="connect-hints">
+      {freighterMissing && (
+        <a href={FREIGHTER_URL} target="_blank" rel="noreferrer">
+          {t.connect.installFreighter} <span aria-hidden="true">↗</span>
+        </a>
+      )}
+      <p>{t.connect.checkTestnet}</p>
+    </div>
+  )
 }
 
 /**
@@ -59,10 +85,13 @@ export function ConnectOptions({
 
   if (extensionOnly || !cavos)
     return (
-      <button type="button" className="btn btn-primary btn-block" onClick={pickExtension} disabled={connecting}>
-        <Icon name="wallet" size={18} />
-        {connecting ? t.nav.connecting : t.setup.connectBtn}
-      </button>
+      <>
+        <button type="button" className="btn btn-primary btn-block" onClick={pickExtension} disabled={connecting}>
+          <Icon name="wallet" size={18} />
+          {connecting ? t.nav.connecting : t.setup.connectBtn}
+        </button>
+        <ExtensionHelp />
+      </>
     )
 
   // The WalletProvider keeps why a step failed (cavos.error) and the code step
@@ -240,6 +269,7 @@ export function ConnectOptions({
           ›
         </span>
       </button>
+      <ExtensionHelp />
     </div>
   )
 }

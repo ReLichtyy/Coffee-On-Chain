@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { API_URL } from '../config'
 import { useI18n } from '../i18n'
+import { money, toUnits } from '../lib/format'
 import { DEFAULT_LOOK, readmeEmbedSnippet } from '../lib/tipLook'
 import type { TipLook } from '../lib/tipLook'
 import { TipBox } from './TipBox'
@@ -68,7 +69,7 @@ export function TipStage({
         avatar={avatar}
         look={look}
         wall={wall}
-        amountLabel={(n) => (n * price).toFixed(2)}
+        amountLabel={(n) => money(toUnits(price) * BigInt(n), lang)}
       />
       <TipToolbar look={look} onChange={setLook} />
     </div>

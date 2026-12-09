@@ -11,11 +11,18 @@ export interface SentTip {
    */
   support?: Support
   hash?: string
+  /**
+   * Waits for the backend to index the tip so the wall and stats include it.
+   * Resolves false if it did not show up in time, or if there was no backend
+   * count from before the tip to compare against. Never rejects.
+   */
+  untilIndexed: () => Promise<boolean>
 }
 
 /**
- * Sends a tip of `amount` token units from `wallet` to `creator`, then waits for
- * the backend to index it so the wall and stats include it.
+ * Sends a tip of `amount` token units from `wallet` to `creator`. Resolves as
+ * soon as the transaction is confirmed on-chain: waiting for the backend's
+ * index is left to `untilIndexed`, so the receipt does not wait for it.
  *
  * The wait compares against the backend's own count from before the tip, not
  * the contract's: the index can miss old events (the RPC only keeps about a
@@ -32,12 +39,14 @@ export async function tipCreator(
   const from = wallet.address
   const before = await indexedTipCount(creator.owner, from)
   const { result, hash } = await sendTip(wallet, creator.owner, amount, message, onPhase)
-  if (before === undefined) {
-    console.warn('[tips] no backend baseline for this tip; not waiting for the indexer')
-  } else {
-    await waitForIndexer('tip', async () => (await fetchSupport(creator.owner, from)).tips > before)
+  const untilIndexed = async () => {
+    if (before === undefined) {
+      console.warn('[tips] no backend baseline for this tip; not waiting for the indexer')
+      return false
+    }
+    return waitForIndexer('tip', async () => (await fetchSupport(creator.owner, from)).tips > before)
   }
-  return { support: result, hash }
+  return { support: result, hash, untilIndexed }
 }
 
 /**

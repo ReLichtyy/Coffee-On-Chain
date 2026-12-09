@@ -11,10 +11,24 @@ import type { Wallet } from './types'
 
 let initialized = false
 
+const freighter = new FreighterModule()
+
+/** Where to install Freighter: the kit's own link (freighter.app redirects there, Freighter is now Varial). */
+export const FREIGHTER_URL = freighter.productUrl
+
+/** How long to wait for the extension to answer before taking it as missing (the kit waits the same). */
+const DETECT_TIMEOUT_MS = 1_000
+
+/** Whether the Freighter extension is installed in this browser. */
+export async function isFreighterInstalled(): Promise<boolean> {
+  const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), DETECT_TIMEOUT_MS))
+  return Promise.race([freighter.isAvailable(), timeout])
+}
+
 function init(): void {
   if (initialized) return
   StellarWalletsKit.init({
-    modules: [new FreighterModule(), new xBullModule(), new AlbedoModule(), new LobstrModule()],
+    modules: [freighter, new xBullModule(), new AlbedoModule(), new LobstrModule()],
     network: Networks.TESTNET,
     authModal: { showInstallLabel: true, hideUnsupportedWallets: false },
   })

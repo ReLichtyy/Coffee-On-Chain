@@ -74,10 +74,34 @@ function useOwnHandle(address: string | null, routeKey: string): string | null {
   return resolveOwnHandle(address, own, claimed)
 }
 
+type CopyState = 'idle' | 'copied' | 'failed'
+
 function WalletButton() {
   const { t } = useI18n()
   const { address, connecting, connectExtension, disconnect, cavos } = useWallet()
-  const [copied, setCopied] = useState(false)
+  const [copy, setCopy] = useState<CopyState>('idle')
+
+  useEffect(() => {
+    if (copy === 'idle') return
+    const id = window.setTimeout(() => setCopy('idle'), 1600)
+    return () => window.clearTimeout(id)
+  }, [copy])
+
+  /** Says "Copied" only once the clipboard took it, and says so when it did not. */
+  function copyAddress(value: string) {
+    if (!navigator.clipboard) {
+      console.error('[nav] the clipboard API is not available; cannot copy the address')
+      setCopy('failed')
+      return
+    }
+    navigator.clipboard.writeText(value).then(
+      () => setCopy('copied'),
+      (err: unknown) => {
+        console.error('[nav] copying the address failed', err)
+        setCopy('failed')
+      },
+    )
+  }
 
   if (!address && cavos) return <ConnectButton className="btn nav-pill" />
 
@@ -107,13 +131,10 @@ function WalletButton() {
             <button
               type="button"
               className="drop-item"
-              onClick={() => {
-                navigator.clipboard?.writeText(address)
-                setCopied(true)
-                setTimeout(() => setCopied(false), 1600)
-              }}
+              onClick={() => copyAddress(address)}
+              aria-live="polite"
             >
-              {copied ? t.nav.copied : t.nav.copyAddress}
+              {copy === 'copied' ? t.nav.copied : copy === 'failed' ? t.nav.copyFailed : t.nav.copyAddress}
             </button>
             <a className="drop-item" href={accountUrl(address)} target="_blank" rel="noreferrer" onClick={close}>
               {t.nav.viewExplorer}
@@ -242,13 +263,19 @@ export function Nav() {
   return (
     <header className={`nav ${scrolled || sheetOpen ? 'is-solid' : ''}`}>
       <div className="wrap nav-bar" ref={barRef}>
-        <a className="nav-logo" {...linkProps('/')} aria-label={t.nav.home}>
-          <Logo />
-        </a>
+        <div className="nav-brand">
+          <a className="nav-logo" {...linkProps('/')} aria-label={t.nav.home}>
+            <Logo />
+          </a>
+          <span className="chip nav-net">{t.nav.testnet}</span>
+        </div>
 
         {/* Invisible copy used to measure the bar's natural width */}
         <div className="nav-measure" ref={measureRef} aria-hidden="true">
-          <Logo />
+          <span className="nav-brand">
+            <Logo />
+            <span className="chip nav-net">{t.nav.testnet}</span>
+          </span>
           <Items cta={cta} />
         </div>
 
@@ -257,14 +284,14 @@ export function Nav() {
             {sheetOpen ? t.nav.close : t.nav.menu}
           </button>
         ) : (
-          <nav className="nav-row" aria-label="Main">
+          <nav className="nav-row" aria-label={t.nav.main}>
             <Items cta={cta} />
           </nav>
         )}
       </div>
 
       {sheetOpen && (
-        <nav id="nav-sheet" className="nav-sheet" aria-label="Main">
+        <nav id="nav-sheet" className="nav-sheet" aria-label={t.nav.main}>
           <div className="wrap">
             <Items cta={cta} onPick={() => setOpen(false)} />
           </div>

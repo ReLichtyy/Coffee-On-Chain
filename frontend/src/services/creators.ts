@@ -1,40 +1,20 @@
 import { fetchCreator, fetchCreatorByOwner, fetchHandleOwner } from '../api/creators'
-import { fetchTips, MAX_TIP_PAGE } from '../api/tips'
-import type { Tip } from '../api/tips'
-import type { Profile, RewardsSummary } from '../api/creators'
+import { fetchTips } from '../api/tips'
+import type { TipPage } from '../api/tips'
 import { registerCreator } from '../lib/contract'
-import type { Creator, PhaseListener } from '../lib/contract'
+import type { PhaseListener } from '../lib/contract'
 import type { Wallet } from '../wallet'
 import { waitForIndexer } from './indexer'
 
-/** Pages read for the wall: up to WALL_MAX_PAGES * MAX_TIP_PAGE tips. */
-const WALL_MAX_PAGES = 20
+/** Tips per wall page: the backend's default page size (DEFAULT_PAGE_SIZE in tips/service.rs). */
+export const WALL_PAGE_SIZE = 20
 
-export interface CreatorPageData {
-  creator: Creator
-  profile: Profile
-  rewards: RewardsSummary
-  tips: Tip[]
-}
-
-/** Everything the creator page shows. `undefined` if the handle is not registered. */
-export async function loadCreatorPage(handle: string): Promise<CreatorPageData | undefined> {
-  const found = await fetchCreator(handle)
-  if (!found) return undefined
-  return { ...found, tips: await loadWall(handle) }
-}
-
-/** The creator's wall, newest first, following the backend's cursor. */
-export async function loadWall(handle: string): Promise<Tip[]> {
-  const tips: Tip[] = []
-  let cursor: string | null = null
-  for (let page = 0; page < WALL_MAX_PAGES; page++) {
-    const res = await fetchTips(handle, cursor, MAX_TIP_PAGE)
-    tips.push(...res.tips)
-    cursor = res.nextCursor
-    if (!cursor) break
-  }
-  return tips
+/**
+ * One page of the creator's wall, newest first. Pass the previous page's
+ * `nextCursor` for the next (older) one.
+ */
+export function loadWallPage(handle: string, cursor: string | null = null): Promise<TipPage> {
+  return fetchTips(handle, cursor, WALL_PAGE_SIZE)
 }
 
 export type ClaimResult = { ok: true } | { ok: false; reason: 'alreadyHas' | 'taken' }

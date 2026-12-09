@@ -223,6 +223,7 @@ export function TipBox({
           </span>
           <span>{t.tipbox.receipt}</span>
         </div>
+        <p className="tipw-net">{t.tipbox.testnet}</p>
       </div>
     </section>
   )
