@@ -47,7 +47,9 @@ export interface RewardsUpdate {
   exclusiveUrl: string
   /** Unix seconds when the owner signed. */
   ts: number
-  /** Base64 SEP-53 signature of the rewards message (services/supporter.ts). */
+  /** How the message was signed; the backend verifies that scheme (SEP-53 when missing). */
+  scheme: MessageScheme
+  /** Base64 signature of the rewards message (services/supporter.ts) under `scheme`. */
   signature: string
 }
 

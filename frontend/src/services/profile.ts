@@ -2,13 +2,15 @@ import { ApiError } from '../api/client'
 import { putProfile } from '../api/creators'
 import type { CreatorWithProfile, Profile } from '../api/creators'
 import type { Messages } from '../i18n/en'
-import { sep53Signer, SignMessageError } from '../wallet'
+import { SignMessageError } from '../wallet'
 import type { Wallet } from '../wallet'
+import { CAVOS_DEVICE_ERROR, CavosKeyRotatedError } from '../wallet/cavos'
 
 // Editing the off-chain profile (docs/decisiones/0010). The owner proves the
-// page is theirs by signing a text with their wallet (SEP-53); the backend
-// rebuilds the same text from the fields it receives and checks the signature
-// against the page's owner address. Nothing goes on-chain.
+// page is theirs by signing a text with their wallet (SEP-53, or Cavos' own
+// scheme, which goes along as `scheme`); the backend rebuilds the same text
+// from the fields it receives and checks the signature against the page's
+// owner address. Nothing goes on-chain.
 
 /** Limits enforced by the backend (backend/src/modules/creators/profile.rs). */
 export const DISPLAY_NAME_MAX = 50
@@ -22,10 +24,10 @@ export interface ProfileDraft {
   avatarUrl: string
 }
 
-/** Thrown before asking for a signature when the wallet cannot sign SEP-53 messages (Cavos). */
+/** Thrown before asking for a signature when the wallet has no way to sign messages. */
 export class ProfileNeedsMessageSigningError extends Error {
   constructor() {
-    super('profile: this wallet cannot sign SEP-53 messages; connect a browser wallet like Freighter')
+    super('profile: this wallet cannot sign messages; connect a browser wallet like Freighter')
     this.name = 'ProfileNeedsMessageSigningError'
   }
 }
@@ -111,7 +113,7 @@ export async function updateProfile(
   draft: ProfileDraft,
   onPhase: (phase: ProfilePhase) => void,
 ): Promise<CreatorWithProfile> {
-  const signer = sep53Signer(wallet)
+  const signer = wallet.messageSigner
   if (!signer) throw new ProfileNeedsMessageSigningError()
   const profile = normalizeProfile(draft)
   const problem = profileFieldProblem(profile)
@@ -122,7 +124,7 @@ export async function updateProfile(
   onPhase('signing')
   const signature = await signer.sign(profileMessage(handle, profile, timestamp))
   onPhase('saving')
-  return putProfile(handle, { ...profile, timestamp, signature })
+  return putProfile(handle, { ...profile, timestamp, scheme: signer.scheme, signature })
 }
 
 export type ProfilePhase = 'signing' | 'saving'
@@ -134,6 +136,8 @@ export function profileErrorKey(err: unknown): ProfileErrorKey {
   if (err instanceof ProfileNeedsMessageSigningError) return 'needsBrowserWallet'
   if (err instanceof ProfileFieldError) return err.problem
   if (err instanceof ProfileAvatarUrlError) return 'avatarUrl'
+  if (err instanceof CavosKeyRotatedError) return 'cavosKeyRotated'
+  if (err instanceof Error && err.message === CAVOS_DEVICE_ERROR) return 'cavosDevice'
   if (err instanceof SignMessageError) return err.reason === 'failed' ? 'generic' : err.reason
   if (err instanceof ApiError) {
     if (err.code === 'invalid_signature') return 'signature'

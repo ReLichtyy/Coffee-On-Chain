@@ -177,9 +177,8 @@ export const es: Messages = {
     alreadyHas: 'Esta wallet ya tiene una página.',
     taken: 'Ese usuario ya está tomado. Probá con otro.',
     fine: 'Tu wallet firma una transacción. Sin comisiones de CoffeeOnChain en esta versión.',
-    cavosNotYet:
-      'Por ahora, para crear una página necesitás una wallet de navegador (Freighter, xBull, Albedo o Lobstr). Entrar con email o Google es para invitar cafecitos.',
-    connectExtension: 'Conectar wallet de navegador',
+    fineSponsored:
+      'Registrar es una transacción que queda en el contrato. Sin comisiones de CoffeeOnChain en esta versión, y si entraste con email o Google, la comisión de red ya va cubierta.',
   },
   connect: {
     title: 'Entrá a CoffeeOnChain',
@@ -347,6 +346,8 @@ export const es: Messages = {
     unsupported: 'La wallet que elegiste no puede firmar mensajes. Conectate con Freighter y probá de nuevo.',
     rejected: 'Cancelaste la firma en la wallet. No se guardó nada.',
     wrongAccount: 'Tu wallet firmó con otra cuenta. Cambiá a la cuenta dueña de esta página y probá de nuevo.',
+    cavosDevice: 'Este navegador todavía no tiene la llave de tu wallet. Volvé a entrar con el mismo email o cuenta de Google.',
+    cavosKeyRotated: 'Tu cuenta de Cavos ya no puede probar que es dueña de esta página: su llave cambió al entrar desde otro dispositivo. No se guardó nada.',
     signature: 'La firma no coincide con la wallet dueña de esta página. No se guardó nada.',
     stale: 'La firma venció. Revisá que la fecha y la hora de tu dispositivo estén bien y probá de nuevo.',
     avatarUrl: 'La URL de la foto tiene que empezar con https://',
@@ -563,6 +564,8 @@ export const es: Messages = {
     unsupported: 'La wallet que elegiste no puede firmar mensajes. Conectate con Freighter y probá de nuevo.',
     rejected: 'Cancelaste la firma en la wallet. No se guardó nada.',
     wrongAccount: 'Tu wallet firmó con otra cuenta. Cambiá a la cuenta dueña de esta página y probá de nuevo.',
+    cavosDevice: 'Este navegador todavía no tiene la llave de tu wallet. Volvé a entrar con el mismo email o cuenta de Google.',
+    cavosKeyRotated: 'Tu cuenta de Cavos ya no puede probar que es dueña de esta página: su llave cambió al entrar desde otro dispositivo. No se guardó nada.',
     signature: 'La firma no coincide con la wallet dueña de esta página. No se guardó nada.',
     stale: 'Firma vencida o ya hay cambios más nuevos; recargá e intentá de nuevo.',
     threshold: (min, max) => `Las propinas necesarias tienen que ser un número entero entre ${min} y ${max}.`,

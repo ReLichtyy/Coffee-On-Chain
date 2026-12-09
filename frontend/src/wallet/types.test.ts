@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isWalletRejection, sep53Signer, walletErrorText } from './types'
-import type { MessageSigner, Wallet } from './types'
+import { isWalletRejection, walletErrorText } from './types'
 
 describe('isWalletRejection', () => {
   it.each(['User rejected the request', 'User declined access', 'Request cancelled', 'Permission denied', 'REJECTED'])(
@@ -27,17 +26,5 @@ describe('walletErrorText', () => {
     expect(walletErrorText(new Error('boom'))).toBe('boom')
     expect(walletErrorText({ code: 1, message: 'kit says no' })).toBe('kit says no')
     expect(walletErrorText(42)).toBe('42')
-  })
-})
-
-describe('sep53Signer', () => {
-  const base: Wallet = { kind: 'extension', address: 'GABC', signTransaction: async (xdr) => xdr }
-  const signer = (scheme: MessageSigner['scheme']): MessageSigner => ({ scheme, sign: async () => 'sig' })
-
-  it('returns the signer only when it signs SEP-53', () => {
-    const sep53 = signer('sep53')
-    expect(sep53Signer({ ...base, messageSigner: sep53 })).toBe(sep53)
-    expect(sep53Signer({ ...base, messageSigner: signer('cavos') })).toBeNull()
-    expect(sep53Signer(base)).toBeNull()
   })
 })

@@ -25,12 +25,13 @@ Qué merece un registro: elegir una librería o un servicio, la forma de los dat
 | [0005](0005-metas-en-escrow-propinas-directas.md) | Las metas usan escrow de Trustless Work; las propinas siguen directas | Aceptada |
 | [0006](0006-stack-del-frontend.md) | Contrato en Rust/Soroban, bindings TS generados, frontend Vite + React en Vercel | Aceptada (el punto "sin backend propio", reemplazado por 0007) |
 | [0007](0007-backend-monolito-rust.md) | Backend monolito en Rust (axum + SQLite) que indexa el contrato y guarda lo off-chain; las firmas de usuarios siguen en el navegador | Aceptada |
-| [0008](0008-cavos-kit-para-propinas.md) | Cavos con `@cavos/kit` 0.7.0 fijado, solo para propinar (email o Google); registrar sigue con Freighter | Aceptada (2026-12-07) |
+| [0008](0008-cavos-kit-para-propinas.md) | Cavos con `@cavos/kit` 0.7.0 fijado, solo para propinar (email o Google); registrar sigue con Freighter | Aceptada (2026-12-07; el alcance "solo propinar" y "registrar sigue con Freighter", reemplazado por 0014) |
 | [0009](0009-hosting-fly-vercel.md) | Backend en Fly.io (una máquina, SQLite en volumen) y frontend en Vercel desde GitHub; CORS por `ALLOWED_ORIGIN` | Aceptada (2026-12-07) |
-| [0010](0010-perfil-off-chain.md) | Perfil del creador (nombre, bio, foto por URL) en el SQLite del backend; solo el dueño lo edita, con una firma SEP-53 de su wallet | Aceptada (2026-12-07) |
+| [0010](0010-perfil-off-chain.md) | Perfil del creador (nombre, bio, foto por URL) en el SQLite del backend; solo el dueño lo edita, con una firma SEP-53 de su wallet | Aceptada (2026-12-07; "solo SEP-53" y "editar con Cavos fuera", reemplazados por 0014) |
 | [0011](0011-metas-trustless-work.md) | Metas con escrow single-release de Trustless Work: el creador crea y marca cumplida con Freighter; el backend aprueba y libera, o abre la disputa y devuelve a cada aportante | Aceptada (2026-12-08) |
 | [0012](0012-credencial-supporter-acta.md) | Credencial "Supporter" de ACTA: umbral de propinas por creador; la emite la plataforma desde el backend, revisando cada transacción antes de firmar; la base es la fuente de verdad; desbloquea texto y link exclusivos off-chain | Aceptada (2026-12-08) |
 | [0013](0013-frontend-por-features.md) | Frontend organizado por features (`routes/`, `features/<área>/`, `components/{layout,ui}`) con tabla central de rutas; sigue el router propio | Aceptada (2026-12-08) |
+| [0014](0014-cavos-crea-y-edita-paginas.md) | Cavos también crea la página del creador (`register` por el relayer) y edita perfil y recompensas con su firma de mensajes (`scheme` en los PUT) | Propuesta (2026-12-08) |
 
 Todas se tomaron el 2026-12-05 salvo que el archivo diga otra cosa.
 

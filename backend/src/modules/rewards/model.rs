@@ -7,6 +7,9 @@ use stellar_xdr::{Limits, ScAddress, ScVal, WriteXdr};
 use crate::keccak::keccak256;
 use crate::stellar_tx::{deployed_contract_id, MAINNET_PASSPHRASE, TESTNET_PASSPHRASE};
 
+/// How the access message was signed (defined with the verifiers in `stellar`).
+pub use crate::stellar::MessageScheme;
+
 /// Prefix of every credential id: `sup-<creator's G...>`. One credential per
 /// creator in each supporter's vault (the vault refuses a repeated id).
 const VC_ID_PREFIX: &str = "sup-";
@@ -178,16 +181,6 @@ pub struct SupporterView {
 #[serde(deny_unknown_fields)]
 pub struct ClaimRequest {
     pub wallet: String,
-}
-
-/// How the access message was signed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum MessageScheme {
-    /// SEP-53 (`signMessage` of Freighter and other SEP-43 wallets).
-    Sep53,
-    /// `signMessage` of a Cavos account.
-    Cavos,
 }
 
 /// Body of `POST /api/creators/{handle}/exclusive`.

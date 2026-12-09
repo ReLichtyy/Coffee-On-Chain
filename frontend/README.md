@@ -28,7 +28,7 @@ El ID del contrato está en `src/config.ts` (o `VITE_CONTRACT_ID` en `.env`).
 
 ### Cavos (opcional)
 
-Con `VITE_CAVOS_APP_ID` (dashboard de Cavos) la app ofrece entrar con email y código o con Google y propinar sin pagar comisiones ([0008](../docs/decisiones/0008-cavos-kit-para-propinas.md)). Registrar una página sigue pidiendo Freighter u otra wallet de navegador. Sin la variable, solo hay wallets de navegador. En el dashboard de Cavos:
+Con `VITE_CAVOS_APP_ID` (dashboard de Cavos) la app ofrece entrar con email y código o con Google y propinar, crear la página y editar perfil y recompensas sin pagar comisiones ([0008](../docs/decisiones/0008-cavos-kit-para-propinas.md), [0014](../docs/decisiones/0014-cavos-crea-y-edita-paginas.md)). Las metas siguen pidiendo Freighter u otra wallet de navegador. Sin la variable, solo hay wallets de navegador. En el dashboard de Cavos:
 
 - Callback URL exacta, sin barra final: `http://localhost:5173/auth/callback` en desarrollo y `https://<dominio de producción>/auth/callback` en producción.
 - Orígenes permitidos: `http://localhost:5173` y el dominio de producción.

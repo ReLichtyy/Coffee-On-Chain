@@ -645,6 +645,191 @@ mod tests {
         }
     }
 
+    // ----------------------------------------------- Cavos-signed owner edits
+
+    /// Profile body signed by `signer` the Cavos way and tagged `scheme: "cavos"`.
+    fn cavos_profile_body(signer: &TestWallet, handle: &str, profile: &Profile, timestamp: i64) -> serde_json::Value {
+        let mut body = signed_body(signer, profile, timestamp);
+        body["scheme"] = "cavos".into();
+        body["signature"] = signer.sign_cavos(&signed_message(handle, profile, timestamp)).into();
+        body
+    }
+
+    #[tokio::test]
+    async fn cavos_owner_signature_saves_the_profile() {
+        let owner = TestWallet::new(1);
+        let app = app_with_owner(&owner.address).await;
+
+        let (status, body) = put_profile(app.clone(), "ana", &cavos_profile_body(&owner, "ana", &ana_profile(), now())).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["displayName"], "Ana");
+
+        let (_, body) = get_json(app, "/api/creators/ana").await;
+        assert_eq!(body["bio"], "Café y código.\nDesde San José.");
+    }
+
+    #[tokio::test]
+    async fn cavos_profile_signatures_that_do_not_prove_ownership_are_rejected() {
+        let owner = TestWallet::new(1);
+        let intruder = TestWallet::new(2);
+        let app = app_with_owner(&owner.address).await;
+        let ts = now();
+
+        let rejected = |label: &'static str, status: StatusCode, body: serde_json::Value| {
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{label}: {body}");
+            assert_eq!(body["error"], "invalid_signature", "{label}");
+        };
+
+        // Another wallet signing for the owner's page.
+        let (status, body) = put_profile(app.clone(), "ana", &cavos_profile_body(&intruder, "ana", &ana_profile(), ts)).await;
+        rejected("other wallet", status, body);
+
+        // The owner's signature of another handle's message.
+        let (status, body) = put_profile(app.clone(), "ana", &cavos_profile_body(&owner, "bob", &ana_profile(), ts)).await;
+        rejected("other handle", status, body);
+
+        // A field changed after signing.
+        let mut tampered = cavos_profile_body(&owner, "ana", &ana_profile(), ts);
+        tampered["displayName"] = "Mallory".into();
+        let (status, body) = put_profile(app.clone(), "ana", &tampered).await;
+        rejected("tampered", status, body);
+
+        // A Cavos signature tagged as SEP-53 (or left untagged, which means SEP-53), and the reverse.
+        let mut tagged_sep53 = cavos_profile_body(&owner, "ana", &ana_profile(), ts);
+        tagged_sep53["scheme"] = "sep53".into();
+        let (status, body) = put_profile(app.clone(), "ana", &tagged_sep53).await;
+        rejected("cavos signature as sep53", status, body);
+        let mut untagged = cavos_profile_body(&owner, "ana", &ana_profile(), ts);
+        untagged.as_object_mut().expect("object").remove("scheme");
+        let (status, body) = put_profile(app.clone(), "ana", &untagged).await;
+        rejected("cavos signature without scheme", status, body);
+        let mut sep53_as_cavos = signed_body(&owner, &ana_profile(), ts);
+        sep53_as_cavos["scheme"] = "cavos".into();
+        let (status, body) = put_profile(app.clone(), "ana", &sep53_as_cavos).await;
+        rejected("sep53 signature as cavos", status, body);
+
+        // Nothing was saved.
+        let (_, body) = get_json(app, "/api/creators/ana").await;
+        assert_eq!(body["displayName"], serde_json::Value::Null);
+    }
+
+    #[tokio::test]
+    async fn cavos_profile_signatures_expire_and_cannot_be_replayed() {
+        let owner = TestWallet::new(1);
+        let app = app_with_owner(&owner.address).await;
+
+        let (status, body) = put_profile(app.clone(), "ana", &cavos_profile_body(&owner, "ana", &ana_profile(), now() - 600)).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(body["error"], "stale_signature");
+
+        let request = cavos_profile_body(&owner, "ana", &ana_profile(), now());
+        let (status, _) = put_profile(app.clone(), "ana", &request).await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, body) = put_profile(app, "ana", &request).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(body["error"], "stale_signature");
+    }
+
+    #[tokio::test]
+    async fn an_unknown_signature_scheme_is_a_typed_400() {
+        let owner = TestWallet::new(1);
+        let app = app_with_owner(&owner.address).await;
+        let mut body = cavos_profile_body(&owner, "ana", &ana_profile(), now());
+        body["scheme"] = "passkey".into();
+        let (status, body) = put_profile(app, "ana", &body).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(body["error"], "invalid_profile");
+    }
+
+    /// `PUT` rewards signed with `sign` at the current time and tagged `scheme` (none: left out of the body).
+    async fn put_rewards_signed(
+        app: Router,
+        owner: &TestWallet,
+        rewards: &Rewards,
+        scheme: Option<&str>,
+        sign: fn(&TestWallet, &str) -> String,
+    ) -> (StatusCode, serde_json::Value) {
+        put_rewards_signed_at(app, owner, rewards, scheme, sign, now()).await
+    }
+
+    /// Like [`put_rewards_signed`], with the signed timestamp `ts` chosen by the caller.
+    async fn put_rewards_signed_at(
+        app: Router,
+        owner: &TestWallet,
+        rewards: &Rewards,
+        scheme: Option<&str>,
+        sign: fn(&TestWallet, &str) -> String,
+        ts: i64,
+    ) -> (StatusCode, serde_json::Value) {
+        let mut body = serde_json::json!({
+            "threshold": rewards.threshold,
+            "exclusiveText": rewards.exclusive_text,
+            "exclusiveUrl": rewards.exclusive_url,
+            "ts": ts,
+            "signature": sign(owner, &rewards_message("ana", rewards, ts)),
+        });
+        if let Some(scheme) = scheme {
+            body["scheme"] = scheme.into();
+        }
+        let request = Request::put("/api/creators/ana/rewards")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_string()))
+            .expect("request");
+        let response = app.oneshot(request).await.expect("response");
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), 64 * 1024).await.expect("body");
+        (status, serde_json::from_slice(&bytes).expect("json"))
+    }
+
+    #[tokio::test]
+    async fn cavos_owner_saves_rewards_and_other_schemes_do_not_cross() {
+        let owner = TestWallet::new(1);
+        let app = app_with_owner(&owner.address).await;
+
+        let (status, body) = put_rewards_signed(app.clone(), &owner, &vip(), Some("cavos"), TestWallet::sign_cavos).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body, serde_json::json!({ "supporterThreshold": 5, "hasExclusive": true }));
+
+        // Another wallet's Cavos signature, and a Cavos signature tagged SEP-53 or untagged.
+        for (signer, scheme) in [(&TestWallet::new(2), Some("cavos")), (&owner, Some("sep53")), (&owner, None)] {
+            let (status, body) = put_rewards_signed(app.clone(), signer, &vip(), scheme, TestWallet::sign_cavos).await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED, "{scheme:?}: {body}");
+            assert_eq!(body["error"], "invalid_signature");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unknown_signature_scheme_on_rewards_is_a_typed_400() {
+        let owner = TestWallet::new(1);
+        let app = app_with_owner(&owner.address).await;
+        let (status, body) = put_rewards_signed(app, &owner, &vip(), Some("passkey"), TestWallet::sign_cavos).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert_eq!(body["error"], "invalid_rewards");
+    }
+
+    #[tokio::test]
+    async fn cavos_rewards_signatures_expire_and_cannot_be_replayed() {
+        let owner = TestWallet::new(1);
+        let app = app_with_owner(&owner.address).await;
+        let owner_ref = &owner;
+        let put = |app: Router, ts: i64| async move {
+            put_rewards_signed_at(app, owner_ref, &vip(), Some("cavos"), TestWallet::sign_cavos, ts).await
+        };
+
+        // Signed outside the freshness window: rejected before it is saved.
+        let (status, body) = put(app.clone(), now() - 600).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+        assert_eq!(body["error"], "stale_signature");
+
+        // The same signed request twice: the second one is a replay.
+        let ts = now();
+        let (status, body) = put(app.clone(), ts).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let (status, body) = put(app, ts).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+        assert_eq!(body["error"], "stale_signature");
+    }
+
     #[tokio::test]
     async fn owner_saves_rewards_and_the_creator_json_never_shows_the_content() {
         let owner = TestWallet::new(1);

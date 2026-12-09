@@ -7,14 +7,14 @@ import { navigate } from '../../../lib/router'
 import { claimHandle } from '../../../services/creators'
 import { useI18n } from '../../../i18n'
 import { useWallet } from '../../../wallet/useWallet'
-import { AccountSetup, SetupCard, useAccount } from '../../../components/AccountSetup'
+import { AccountSetup, useAccount } from '../../../components/AccountSetup'
 import { Backdrop } from '../../../components/Backdrop'
 import { Icon } from '../../../components/Icon'
 import { Reveal } from '../../../components/Reveal'
 import { TipStage } from '../../../components/TipStage'
 import { HANDLE_RE } from '../../../lib/handle'
 import { Step } from '../components/Step'
-import type { StepState } from '../components/Step'
+import { createSteps } from '../steps'
 
 const PRICE_MIN = 0.5
 const PRICE_MAX = 100
@@ -23,9 +23,7 @@ const PRICE_STEP = 0.5
 export function CreatePage() {
   const { t } = useI18n()
   const { account, loadFailed, refresh } = useAccount()
-  const { wallet, connectExtension, connecting } = useWallet()
-  // Registering still goes through a browser wallet: its account pays the fee.
-  const cavosOnly = wallet?.kind === 'cavos'
+  const { wallet } = useWallet()
   const [handle, setHandle] = useState(() => new URLSearchParams(window.location.search).get('handle') ?? '')
   const [price, setPrice] = useState(3)
   const [phase, setPhase] = useState<Phase | null>(null)
@@ -34,13 +32,13 @@ export function CreatePage() {
   const priceId = useId()
 
   const valid = HANDLE_RE.test(handle) && price > 0
-  const walletOk = !!wallet && !cavosOnly
-  const accountOk = walletOk && !!account?.exists && account.hasUsdc
+  // Any wallet can register: a browser wallet signs, a Cavos wallet has its relayer submit it.
+  const { walletOk, accountOk, sponsored, states } = createSteps(wallet, account)
   const ready = accountOk
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!wallet || cavosOnly || !valid) return
+    if (!wallet || !valid) return
     setError(null)
     try {
       const claim = await claimHandle(wallet, handle, toUnits(price), setPhase)
@@ -70,10 +68,6 @@ export function CreatePage() {
   const previewHandle = handle || t.claim.placeholder
   const previewPrice = Number.isFinite(price) && price > 0 ? price : 0
 
-  const walletState: StepState = walletOk ? 'done' : 'now'
-  const accountState: StepState = accountOk ? 'done' : walletOk ? 'now' : 'todo'
-  const pageState: StepState = ready ? 'now' : 'todo'
-
   return (
     <div className="flow">
       <Backdrop />
@@ -102,11 +96,10 @@ export function CreatePage() {
           <Reveal as="ol" className="card wizard" aria-label={t.create.stepsLabel} delay={2}>
             <Step
               n={1}
-              state={walletState}
+              state={states.wallet}
               title={t.create.stepWallet}
               chip={
-                wallet &&
-                !cavosOnly && (
+                wallet && (
                   <span className="chip">
                     <span className="dot" aria-hidden="true" />
                     <span className="mono">{shortAddress(wallet.address)}</span>
@@ -114,23 +107,14 @@ export function CreatePage() {
                 )
               }
             >
-              {cavosOnly ? (
-                <SetupCard icon="wallet">
-                  <p>{t.create.cavosNotYet}</p>
-                  <button type="button" className="btn btn-primary btn-block" onClick={connectExtension} disabled={connecting}>
-                    {connecting ? t.nav.connecting : t.create.connectExtension}
-                  </button>
-                </SetupCard>
-              ) : (
-                !wallet && <AccountSetup account={account} refresh={refresh} loadFailed={loadFailed} extensionOnly />
-              )}
+              {!wallet && <AccountSetup account={account} refresh={refresh} loadFailed={loadFailed} />}
             </Step>
 
-            <Step n={2} state={accountState} title={t.create.stepAccount} chip={accountOk && <span className="chip">{t.create.testnet}</span>}>
-              {walletOk && !accountOk && <AccountSetup account={account} refresh={refresh} loadFailed={loadFailed} extensionOnly />}
+            <Step n={2} state={states.account} title={t.create.stepAccount} chip={accountOk && <span className="chip">{t.create.testnet}</span>}>
+              {walletOk && !accountOk && <AccountSetup account={account} refresh={refresh} loadFailed={loadFailed} />}
             </Step>
 
-            <Step n={3} state={pageState} title={t.create.stepPage}>
+            <Step n={3} state={states.page} title={t.create.stepPage}>
               {ready && (
                 <form onSubmit={submit} className="create-form">
                   <label className="label" htmlFor={handleId}>
@@ -189,7 +173,7 @@ export function CreatePage() {
                       <span>{error}</span>
                     </div>
                   )}
-                  <p className="tipw-fine">{t.create.fine}</p>
+                  <p className="tipw-fine">{sponsored ? t.create.fineSponsored : t.create.fine}</p>
                 </form>
               )}
             </Step>

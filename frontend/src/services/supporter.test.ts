@@ -23,7 +23,7 @@ import {
   RewardsFieldError,
   rewardsErrorKey,
   rewardsMessage,
-  RewardsNeedsSep53Error,
+  RewardsNeedsSignerError,
   safeHttpsUrl,
   supporterErrorKey,
   supporterProgress,
@@ -157,16 +157,22 @@ describe('updateRewards', () => {
     expect(saved).toEqual({ supporterThreshold: 4, hasExclusive: true })
     expect(phases).toEqual(['signing', 'sending'])
     const body = put.mock.calls[0][1]
-    expect(body).toMatchObject({ threshold: 4, exclusiveText: 'Hola', exclusiveUrl: '', signature: 'c2ln' })
+    expect(body).toMatchObject({ threshold: 4, exclusiveText: 'Hola', exclusiveUrl: '', scheme: 'sep53', signature: 'c2ln' })
     expect(sign).toHaveBeenCalledWith(rewardsMessage('ana', { threshold: 4, exclusiveText: 'Hola', exclusiveUrl: '' }, body.ts))
   })
 
-  it('refuses a wallet that cannot sign SEP-53 before asking for anything', async () => {
-    await expect(updateRewards(walletWith('cavos'), 'ana', { threshold: '3', exclusiveText: '', exclusiveUrl: '' }, () => {})).rejects.toBeInstanceOf(
-      RewardsNeedsSep53Error,
-    )
+  it('lets a Cavos wallet save and sends its scheme so the backend verifies the right one', async () => {
+    put.mockResolvedValue({ supporterThreshold: 4, hasExclusive: false })
+    const sign = vi.fn(async (_message: string) => 'Y2F2b3M=')
+    await updateRewards(walletWith('cavos', sign), 'ana', { threshold: '4', exclusiveText: '', exclusiveUrl: '' }, () => {})
+    const body = put.mock.calls[0][1]
+    expect(body).toMatchObject({ threshold: 4, scheme: 'cavos', signature: 'Y2F2b3M=' })
+    expect(sign).toHaveBeenCalledWith(rewardsMessage('ana', { threshold: 4, exclusiveText: '', exclusiveUrl: '' }, body.ts))
+  })
+
+  it('refuses a wallet that cannot sign messages before asking for anything', async () => {
     await expect(updateRewards(walletWith(null), 'ana', { threshold: '3', exclusiveText: '', exclusiveUrl: '' }, () => {})).rejects.toBeInstanceOf(
-      RewardsNeedsSep53Error,
+      RewardsNeedsSignerError,
     )
     expect(put).not.toHaveBeenCalled()
   })
@@ -245,10 +251,16 @@ describe('readOwnExclusive', () => {
     await expect(readOwnExclusive(walletWith('sep53'), 'ana', () => {})).resolves.toEqual({ exclusiveText: 'Hola', exclusiveUrl: '' })
   })
 
-  it('refuses a wallet that cannot sign SEP-53 before asking for anything', async () => {
-    const sign = vi.fn(async (_message: string) => 'c2ln')
-    await expect(readOwnExclusive(walletWith('cavos', sign), 'ana', () => {})).rejects.toBeInstanceOf(RewardsNeedsSep53Error)
-    expect(sign).not.toHaveBeenCalled()
+  it('reads as a Cavos owner too, telling the backend which scheme signed', async () => {
+    fetchContent.mockResolvedValue({ text: 'Hola', url: null })
+    const sign = vi.fn(async (_message: string) => 'Y2F2b3M=')
+    await expect(readOwnExclusive(walletWith('cavos', sign), 'ana', () => {})).resolves.toEqual({ exclusiveText: 'Hola', exclusiveUrl: '' })
+    const [, request] = fetchContent.mock.calls[0]
+    expect(request).toEqual({ wallet: ADDRESS, ts: request.ts, scheme: 'cavos', signature: 'Y2F2b3M=' })
+  })
+
+  it('refuses a wallet that cannot sign messages before asking for anything', async () => {
+    await expect(readOwnExclusive(walletWith(null), 'ana', () => {})).rejects.toBeInstanceOf(RewardsNeedsSignerError)
     expect(fetchContent).not.toHaveBeenCalled()
   })
 
@@ -400,10 +412,12 @@ describe('supporterErrorKey', () => {
 
 describe('rewardsErrorKey', () => {
   it('maps field, wallet and backend failures', () => {
-    expect(rewardsErrorKey(new RewardsNeedsSep53Error())).toBe('needsBrowserWallet')
+    expect(rewardsErrorKey(new RewardsNeedsSignerError())).toBe('needsBrowserWallet')
     expect(rewardsErrorKey(new RewardsFieldError('url'))).toBe('url')
     expect(rewardsErrorKey(new RewardsFieldError('textHidden'))).toBe('textHidden')
     expect(rewardsErrorKey(new SignMessageError('wrongAccount', 'no'))).toBe('wrongAccount')
+    expect(rewardsErrorKey(new CavosKeyRotatedError('rotated'))).toBe('cavosKeyRotated')
+    expect(rewardsErrorKey(new Error(CAVOS_DEVICE_ERROR))).toBe('cavosDevice')
     expect(rewardsErrorKey(new ApiError(400, 'invalid_rewards', 'x'))).toBe('invalid')
     expect(rewardsErrorKey(new ApiError(413, 'payload_too_large', 'x'))).toBe('invalid')
     expect(rewardsErrorKey(new ApiError(401, 'invalid_signature', 'x'))).toBe('signature')

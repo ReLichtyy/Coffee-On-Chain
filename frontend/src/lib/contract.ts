@@ -111,10 +111,21 @@ async function send<T>(call: Promise<{ signAndSend: () => Promise<unknown> }>): 
 
 // ------------------------------------------------------------------ actions
 
-/** Registers `handle` for the wallet's address. Browser wallets only: the page blocks it for Cavos. */
-export async function registerCreator(wallet: Wallet, handle: string, price: bigint, onPhase: PhaseListener) {
+/**
+ * Registers `handle` for the wallet's address: through its relayer when it is
+ * sponsored (Cavos), else signed by the wallet. `result` is missing only when a
+ * sponsored registration went through but its result could not be read.
+ */
+export async function registerCreator(
+  wallet: Wallet,
+  handle: string,
+  price: bigint,
+  onPhase: PhaseListener,
+): Promise<{ result?: Creator; hash?: string }> {
   onPhase('preparing')
-  return send<Creator>(writer(wallet, onPhase).register({ owner: wallet.address, handle, price }))
+  const args = { owner: wallet.address, handle, price }
+  if (wallet.sponsored) return sendSponsored<Creator>(wallet.sponsored, 'register', args, onPhase)
+  return send<Creator>(writer(wallet, onPhase).register(args))
 }
 
 /** `result` is missing only when a sponsored tip went through but its result could not be read. */

@@ -5,14 +5,14 @@ import type { ExclusiveContent, SupporterStatus } from '../api/supporter'
 import type { Messages } from '../i18n/en'
 import { MULTILINE_HIDDEN } from './profile'
 import { CAVOS_DEVICE_ERROR, CavosKeyRotatedError } from '../wallet/cavos'
-import { sep53Signer, SignMessageError } from '../wallet'
+import { SignMessageError } from '../wallet'
 import type { MessageSigner, Wallet } from '../wallet'
 
 // Supporter credential with ACTA. A wallet that gave the creator enough tips
 // claims it and the platform issues it (the supporter signs nothing). The
 // credential unlocks exclusive text and a link the creator keeps off-chain:
 // to read them, the supporter signs a message that proves the wallet is theirs.
-// The creator edits the settings by signing with their wallet (SEP-53), like
+// The creator edits the settings by signing with their wallet (SEP-53 or Cavos), like
 // the profile (services/profile.ts).
 
 /** Limits enforced by the backend (backend/src/modules/creators/rewards.rs). */
@@ -49,11 +49,11 @@ export class RewardsFieldError extends Error {
   }
 }
 
-/** Thrown before asking for a signature when the wallet cannot sign SEP-53 messages (Cavos). */
-export class RewardsNeedsSep53Error extends Error {
+/** Thrown before asking for a signature when the wallet has no way to sign messages. */
+export class RewardsNeedsSignerError extends Error {
   constructor() {
-    super('rewards: this wallet cannot sign SEP-53 messages; connect the browser wallet that owns the page')
-    this.name = 'RewardsNeedsSep53Error'
+    super('rewards: this wallet cannot sign messages; connect the browser wallet that owns the page')
+    this.name = 'RewardsNeedsSignerError'
   }
 }
 
@@ -128,8 +128,8 @@ export function exclusiveMessage(handle: string, wallet: string, timestamp: numb
 export type SignPhase = 'signing' | 'sending'
 
 /**
- * Signs the settings with the owner's wallet (SEP-53) and saves them.
- * Resolves to what the backend stored. Rejects with `RewardsNeedsSep53Error`,
+ * Signs the settings with the owner's wallet (SEP-53 or Cavos) and saves them.
+ * Resolves to what the backend stored. Rejects with `RewardsNeedsSignerError`,
  * `RewardsFieldError`, the wallet's `SignMessageError` or the backend's `ApiError`.
  */
 export async function updateRewards(
@@ -138,8 +138,8 @@ export async function updateRewards(
   draft: RewardsDraft,
   onPhase: (phase: SignPhase) => void,
 ): Promise<RewardsSummary> {
-  const signer = sep53Signer(wallet)
-  if (!signer) throw new RewardsNeedsSep53Error()
+  const signer = wallet.messageSigner
+  if (!signer) throw new RewardsNeedsSignerError()
   const checked = checkRewards(draft)
   if (!checked.ok) throw new RewardsFieldError(checked.problem)
   const { settings } = checked
@@ -147,7 +147,7 @@ export async function updateRewards(
   onPhase('signing')
   const signature = await signer.sign(rewardsMessage(handle, settings, ts))
   onPhase('sending')
-  return putRewards(handle, { ...settings, ts, signature })
+  return putRewards(handle, { ...settings, ts, scheme: signer.scheme, signature })
 }
 
 /** Signs the access message with `signer` and reads the exclusive content as the backend has it. */
@@ -183,9 +183,9 @@ export async function revealExclusive(wallet: Wallet, handle: string, onPhase: (
 /**
  * The owner's current exclusive text and link, as the form holds them, so an
  * edit starts from what is saved instead of empty. The backend lets the page
- * owner read them with an SEP-53 signature of the access message. The link is
- * kept as stored (it fills a text field, it is not shown as a link).
- * Rejects with `RewardsNeedsSep53Error`, the wallet's `SignMessageError` or
+ * owner read them with a signature of the access message (SEP-53 or Cavos).
+ * The link is kept as stored (it fills a text field, it is not shown as a link).
+ * Rejects with `RewardsNeedsSignerError`, the wallet's `SignMessageError` or
  * the backend's `ApiError`.
  */
 export async function readOwnExclusive(
@@ -193,8 +193,8 @@ export async function readOwnExclusive(
   handle: string,
   onPhase: (phase: SignPhase) => void,
 ): Promise<Pick<RewardsDraft, 'exclusiveText' | 'exclusiveUrl'>> {
-  const signer = sep53Signer(wallet)
-  if (!signer) throw new RewardsNeedsSep53Error()
+  const signer = wallet.messageSigner
+  if (!signer) throw new RewardsNeedsSignerError()
   const content = await signedExclusive(wallet, signer, handle, onPhase)
   return { exclusiveText: content.text, exclusiveUrl: content.url ?? '' }
 }
@@ -330,8 +330,10 @@ export function supporterErrorKey(err: unknown): SupporterErrorKey {
 
 /** Maps a failed `updateRewards` (or the read of the current content before it) to a translatable message. */
 export function rewardsErrorKey(err: unknown): RewardsErrorKey {
-  if (err instanceof RewardsNeedsSep53Error) return 'needsBrowserWallet'
+  if (err instanceof RewardsNeedsSignerError) return 'needsBrowserWallet'
   if (err instanceof RewardsFieldError) return err.problem
+  if (err instanceof CavosKeyRotatedError) return 'cavosKeyRotated'
+  if (err instanceof Error && err.message === CAVOS_DEVICE_ERROR) return 'cavosDevice'
   if (err instanceof SignMessageError) return signErrorKey(err)
   if (err instanceof ApiError) {
     switch (err.code) {

@@ -89,9 +89,10 @@ Cada integración tiene una función real en el producto ([decisión 0004](docs/
 ### Cavos: login social y propina sin gas
 
 - Quien apoya entra con su **email (código) o con Google** y Cavos le crea una wallet embebida de Stellar (cuenta clásica `G...`). Sin seed phrase ni extensión.
-- El relayer de Cavos crea la cuenta, agrega la trustline de USDC y **paga la comisión de red de la propina**: quien apoya solo necesita USDC.
-- Freighter (vía Stellar Wallets Kit) sigue disponible para quien ya tiene wallet. Registrar una página de creador va con wallet de navegador por ahora.
-- Detalle: [decisión 0008](docs/decisiones/0008-cavos-kit-para-propinas.md).
+- El relayer de Cavos crea la cuenta, agrega la trustline de USDC y **paga la comisión de red de la propina y del registro de la página**: quien apoya solo necesita USDC.
+- Quien crea su página de creador también puede hacerlo con Cavos: el relayer envía `register` y la edición de perfil y recompensas se firma con `signMessage` de Cavos. Las metas siguen con wallet de navegador.
+- Freighter (vía Stellar Wallets Kit) sigue disponible para quien ya tiene wallet.
+- Detalle: [decisión 0008](docs/decisiones/0008-cavos-kit-para-propinas.md) y [decisión 0014](docs/decisiones/0014-cavos-crea-y-edita-paginas.md) (aún sin probar a mano en testnet).
 
 ### Trustless Work: metas con escrow
 
