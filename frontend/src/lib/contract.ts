@@ -142,6 +142,10 @@ export type ErrorKey = keyof Messages['errors']
 export function errorKey(err: unknown, walletKind?: WalletKind): ErrorKey {
   // Backend read failures have no specific message.
   if (err instanceof ApiError) return 'generic'
+  // fetch() rejects with a TypeError when the server can't be reached at all
+  // (backend down, wrong VITE_API_URL, CORS, offline). Nothing was signed or
+  // sent, so "the transaction failed" would mislead.
+  if (isUnreachable(err)) return 'unreachable'
   const text = walletErrorText(err)
   const code = /Error\(Contract, #(\d+)\)/.exec(text)?.[1]
   if (code) {
@@ -154,6 +158,11 @@ export function errorKey(err: unknown, walletKind?: WalletKind): ErrorKey {
   if (isWalletRejection(err)) return 'rejected'
   if (/not found|does not exist/i.test(text)) return 'noAccount'
   return 'generic'
+}
+
+/** Chrome says "Failed to fetch", Firefox "NetworkError…", Safari "Load failed". */
+function isUnreachable(err: unknown): boolean {
+  return err instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(err.message)
 }
 
 const CONTRACT_ERRORS = {
