@@ -2234,57 +2234,28 @@ h3 {
 .foot-net {
   grid-column: 1 / -1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  padding: 14px 18px;
-  border-radius: var(--radius);
-  background: var(--butter-soft);
-  border: 1px solid color-mix(in srgb, var(--roast-light) 45%, transparent);
-  color: var(--roast-dark);
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-3);
 }
 .foot-net-badge {
-  flex: none;
-  height: 26px;
-  padding: 0 11px;
-  font-size: 12px;
+  height: 20px;
+  padding: 0 8px;
+  gap: 5px;
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: var(--paper);
-  background: var(--leaf);
+  color: var(--leaf);
+  background: color-mix(in srgb, var(--leaf-glow) 16%, transparent);
   border-color: transparent;
 }
 .foot-net-badge .dot {
-  background: var(--leaf-glow);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--leaf-glow) 30%, transparent);
-  animation: foot-net-pulse 2.4s ease-in-out infinite;
-}
-@keyframes foot-net-pulse {
-  50% {
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--leaf-glow) 0%, transparent);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .foot-net-badge .dot {
-    animation: none;
-  }
-}
-.foot-net-text {
-  display: grid;
-  gap: 2px;
-  font-size: 13.5px;
-  line-height: 1.4;
-}
-.foot-net-text strong {
-  font-weight: 600;
-  color: var(--leaf);
-}
-@media (max-width: 520px) {
-  .foot-net {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 10px;
-  }
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
 }
 
 /* ------------------------------------------------------------ nav (redesign) */

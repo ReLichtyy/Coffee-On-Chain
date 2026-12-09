@@ -118,8 +118,7 @@ export const en = {
     code: 'Code on GitHub',
     stellar: 'Built on Stellar',
     netBadge: 'Testnet',
-    netTitle: 'You’re on Stellar’s test network',
-    note: 'The USDC in this version has no real value: send and receive tips without worry.',
+    note: 'Stellar test network: the USDC has no real value.',
   },
   tipbox: {
     label: (name: string) => `Tip box of ${name}`,

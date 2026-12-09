@@ -9,10 +9,7 @@ export function TestnetNotice() {
         <span className="dot" aria-hidden="true" />
         {t.footer.netBadge}
       </span>
-      <p className="foot-net-text">
-        <strong>{t.footer.netTitle}</strong>
-        <span>{t.footer.note}</span>
-      </p>
+      <span>{t.footer.note}</span>
     </aside>
   )
 }

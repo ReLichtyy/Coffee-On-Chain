@@ -120,8 +120,7 @@ export const es: Messages = {
     code: 'Código en GitHub',
     stellar: 'Construido en Stellar',
     netBadge: 'Testnet',
-    netTitle: 'Estás en la red de prueba de Stellar',
-    note: 'Los USDC de esta versión no tienen valor real: probá enviar y recibir propinas sin miedo.',
+    note: 'Red de prueba de Stellar: los USDC no tienen valor real.',
   },
   tipbox: {
     label: (name) => `Caja de propina de ${name}`,
