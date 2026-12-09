@@ -175,9 +175,8 @@ export const en = {
     alreadyHas: 'This wallet already has a page.',
     taken: 'That username is taken. Try another one.',
     fine: 'Your wallet signs one transaction. No CoffeeOnChain fees in this version.',
-    cavosNotYet:
-      'For now, creating a page needs a browser wallet (Freighter, xBull, Albedo or Lobstr). Signing in with email or Google is for sending coffees.',
-    connectExtension: 'Connect a browser wallet',
+    fineSponsored:
+      'Registering is one transaction recorded in the contract. No CoffeeOnChain fees in this version, and with email or Google sign-in the network fee is already covered.',
   },
   connect: {
     title: 'Sign in to CoffeeOnChain',
@@ -346,6 +345,8 @@ export const en = {
     unsupported: 'The wallet you picked can’t sign messages. Connect with Freighter and try again.',
     rejected: 'You cancelled the signature in the wallet. Nothing was saved.',
     wrongAccount: 'Your wallet signed with another account. Switch to the account that owns this page and try again.',
+    cavosDevice: 'This browser doesn’t have your wallet’s key yet. Sign in again with the same email or Google account.',
+    cavosKeyRotated: 'Your Cavos account can’t prove it owns this page anymore: its key changed after you signed in on another device. Nothing was saved.',
     signature: 'The signature doesn’t match the wallet that owns this page. Nothing was saved.',
     stale: 'The signature expired. Check that your device’s date and time are right and try again.',
     avatarUrl: 'The photo URL must start with https://',
@@ -563,6 +564,8 @@ export const en = {
     unsupported: 'The wallet you picked can’t sign messages. Connect with Freighter and try again.',
     rejected: 'You cancelled the signature in the wallet. Nothing was saved.',
     wrongAccount: 'Your wallet signed with another account. Switch to the account that owns this page and try again.',
+    cavosDevice: 'This browser doesn’t have your wallet’s key yet. Sign in again with the same email or Google account.',
+    cavosKeyRotated: 'Your Cavos account can’t prove it owns this page anymore: its key changed after you signed in on another device. Nothing was saved.',
     signature: 'The signature doesn’t match the wallet that owns this page. Nothing was saved.',
     stale: 'The signature expired or there are newer changes saved. Reload the page and try again.',
     threshold: (min: number, max: number) => `The tips needed must be a whole number between ${min} and ${max}.`,
