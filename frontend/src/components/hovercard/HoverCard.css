@@ -1,0 +1,16 @@
+.hover-card {
+  transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+  will-change: transform;
+}
+.hover-card--lift:hover { transform: translateY(-6px); }
+.hover-card--grow:hover { transform: scale(1.03); }
+.hover-card--glow:hover {
+  box-shadow:
+    0 0 0 4px rgba(31, 122, 85, 0.06),
+    0 0 28px rgba(31, 122, 85, 0.22),
+    0 14px 34px rgba(31, 122, 85, 0.16);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hover-card { transition: none; }
+  .hover-card:hover { transform: none; }
+}

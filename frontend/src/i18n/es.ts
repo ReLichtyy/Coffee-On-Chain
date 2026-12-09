@@ -335,6 +335,7 @@ export const es: Messages = {
     noAccount: 'La cuenta todavía no existe en testnet. Activala con Friendbot.',
     cavosDevice: 'Este navegador todavía no tiene la llave de tu wallet. Volvé a entrar con el mismo email o cuenta de Google.',
     cavosRelay: 'Cavos no pudo enviar la transacción. Probá de nuevo en un momento.',
+    unreachable: 'No pudimos conectar con el servidor de CoffeeOnChain, así que no se envió nada. Revisá tu conexión y probá de nuevo en un momento.',
     generic: 'Algo falló al enviar la transacción. Probá de nuevo.',
   },
   profileErrors: {

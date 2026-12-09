@@ -2,7 +2,17 @@
 
 Invitale un cafecito a cualquier creador, pagado en USDC sobre Stellar, con un recibo público y verificable.
 
-Proyecto para el [Pura Vida Hackathon](https://hackathon.oppialabs.com/) (Oppia Labs, BAF y Stellar). Corre en **Stellar testnet**: los USDC de la demo no tienen valor real.
+Proyecto para el [Pura Vida Hackathon](https://hackathon.oppialabs.com/) (Oppia Labs, BAF y Stellar). Construido sobre **Stellar y Soroban**, con los tres tracks integrados: **Cavos**, **Trustless Work** y **ACTA**. Corre en **Stellar testnet**: los USDC de la demo no tienen valor real.
+
+## Entrega
+
+| Entregable | Link |
+|---|---|
+| Video de la demo | **PENDIENTE: link al video** ([guion](docs/entrega/guion-video.md)) |
+| Pitch (slides) | [Slides del pitch](https://claude.ai/artifact/3fao4Yz9vCDeuri81UJQos) ([guion](docs/entrega/pitch.md)) |
+| Borrador del SOW (Instawards) | [docs/entrega/sow.md](docs/entrega/sow.md) |
+| App en vivo (testnet) | https://coffee-on-chain.vercel.app |
+| Equipo | [abajo](#equipo) |
 
 ## Probalo
 
@@ -13,11 +23,12 @@ Proyecto para el [Pura Vida Hackathon](https://hackathon.oppialabs.com/) (Oppia 
 | API (backend) | https://coffeeonchain-api.fly.dev (estado en [`/health`](https://coffeeonchain-api.fly.dev/health)) |
 | Contrato en el explorador | [stellar.expert (testnet)](https://stellar.expert/explorer/testnet/contract/CDSFQ3FBUTEEJO7B4K7LE4AEPGK2WHSCNUKDSJCEZJHURTTN7JRNXDBG) |
 | Código | https://github.com/ReLichtyy/Coffee-On-Chain |
-| Video de la demo | _TODO: link al video_ |
-| Pitch (slides) | _TODO: link a las slides_ ([guion](docs/entrega/pitch.md)) |
-| Borrador del SOW | [docs/entrega/sow.md](docs/entrega/sow.md) |
 
-Para propinar en testnet: entrá con tu email o Google (Cavos te crea la wallet) o conectá Freighter, pedí USDC de prueba en https://faucet.circle.com (red Stellar) y abrí `/cafecito_demo`.
+Para propinar en testnet en 3 pasos:
+
+1. Abrí https://coffee-on-chain.vercel.app/cafecito_demo y entrá con tu email o Google (Cavos te crea la wallet) o conectá Freighter.
+2. Copiá tu dirección y pedí USDC de prueba en https://faucet.circle.com (red Stellar).
+3. Elegí cuántos cafecitos, escribí un mensaje y firmá. La propina aparece en el muro con el link a su transacción.
 
 ### Tarjeta viva para README (embed accionable)
 
@@ -66,7 +77,14 @@ Lema: **propinas verificables, personas privadas.**
 
 ## Los tres tracks
 
-Cada integración tiene una función real en el producto ([decisión 0004](docs/decisiones/0004-integrar-los-tres-tracks.md)).
+Cada integración tiene una función real en el producto ([decisión 0004](docs/decisiones/0004-integrar-los-tres-tracks.md)). Resumen para el jurado de cada track:
+
+| Track | Qué resuelve | Dónde probarlo | Código principal |
+|---|---|---|---|
+| Stellar / Soroban | Propina directa en USDC y muro verificable | `/cafecito_demo`: invitar un cafecito y abrir el recibo en stellar.expert | [contracts/coffee/src/lib.rs](contracts/coffee/src/lib.rs), [backend/src/indexer/](backend/src/indexer/) |
+| Cavos | Entrar sin wallet y propinar sin pagar gas | `/cafecito_demo` > conectar > "Entrar con Google" o con email | [frontend/src/wallet/cavos.ts](frontend/src/wallet/cavos.ts), [frontend/src/wallet/CavosBridge.tsx](frontend/src/wallet/CavosBridge.tsx) |
+| Trustless Work | Metas del creador con el dinero en escrow, liberación o devolución | Página de un creador > sección de metas (crear y aportar con Freighter) | [backend/src/modules/goals/](backend/src/modules/goals/), [frontend/src/components/GoalSection.tsx](frontend/src/components/GoalSection.tsx) |
+| ACTA | Credencial Supporter que desbloquea contenido exclusivo | Página de un creador > "Recompensas para supporters", después de 3 propinas | [backend/src/modules/rewards/](backend/src/modules/rewards/), [frontend/src/components/SupporterSection.tsx](frontend/src/components/SupporterSection.tsx) |
 
 ### Cavos: login social y propina sin gas
 
@@ -206,4 +224,10 @@ Cómo desplegarlo y regenerar los bindings: [contracts/README.md](contracts/READ
 
 ## Equipo
 
-_Pendiente._ TODO (equipo): nombres y roles, si quieren publicarlos.
+Equipo **Coffee on chain**, de Costa Rica, para el Pura Vida Hackathon.
+
+| Nombre | Rol | GitHub |
+|---|---|---|
+| Joshua Calero | Backend, deploy e integración de Cavos, Trustless Work y ACTA | [@ReLichtyy](https://github.com/ReLichtyy) |
+| Frederic Jasmin | Contrato Soroban, primera versión de la web y logo | [@fredericjasmin](https://github.com/fredericjasmin) |
+| Elías Castro Soto | Frontend, reestructuración y QA | [@Relict17-NotABot](https://github.com/Relict17-NotABot) |

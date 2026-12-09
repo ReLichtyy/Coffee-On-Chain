@@ -334,6 +334,7 @@ export const en = {
     noAccount: 'The account doesn’t exist on testnet yet. Activate it with Friendbot.',
     cavosDevice: 'This browser doesn’t have your wallet’s key yet. Sign in again with the same email or Google account.',
     cavosRelay: 'Cavos couldn’t send the transaction. Try again in a moment.',
+    unreachable: 'We couldn’t reach the CoffeeOnChain server, so nothing was sent. Check your connection and try again in a moment.',
     generic: 'Something went wrong sending the transaction. Try again.',
   },
   profileErrors: {

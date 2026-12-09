@@ -36,11 +36,11 @@ Nada se entrega hasta que todo esto esté tildado o recortado a propósito.
 | Track Cavos integrado (pago con wallet embebida) | equipo | en curso (integrado en prod, falta prueba manual final) |
 | Track ACTA integrado (credencial de supporter) | equipo | hecho (E2E verificado en prod) |
 | Track Trustless Work integrado (metas en escrow) | equipo | hecho (E2E verificado en prod) |
-| Revisar si cada track pide algo aparte para postularse a su premio | sin asignar | pendiente |
+| Revisar si cada track pide algo aparte para postularse a su premio | equipo | revisado 2026-12-08: la web del hackathon y las docs públicas de los tracks no piden nada aparte; el README tiene una tabla por track con dónde probarlo y su código. Confirmar en el grupo de WhatsApp si los tracks pidieron algo ahí |
 | Video o guion de la demo | sin asignar | en curso (guion listo, falta grabar) |
 | Pitch (slides) | sin asignar | en curso (guion listo, faltan slides y TODOs) |
-| Borrador del scope of work con la plantilla oficial | sin asignar | en curso (borrador listo, faltan TODOs y pasar a plantilla) |
-| README con cómo correrlo y links a todo lo anterior | equipo | en curso (faltan links finales a video y slides) |
+| Borrador del scope of work con la plantilla oficial | sin asignar | en curso (pasado a una copia de la plantilla en Google Docs, en inglés; faltan los datos del equipo: nombre, contacto, capítulo y su lead) |
+| README con cómo correrlo y links a todo lo anterior | equipo | en curso (falta el link al video, marcado PENDIENTE) |
 | Ningún secreto en el repo (claves, seeds, `.env`) | equipo | hecho |
 
 Al cambiar el estado de un gate, actualizá esta tabla en el mismo PR.

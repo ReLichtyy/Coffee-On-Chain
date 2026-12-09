@@ -1,30 +1,20 @@
-import { useId, useState } from 'react'
-import { contractUrl, DEMO_HANDLE } from '../config'
-import { useI18n } from '../i18n'
-import { money, toUnits } from '../lib/format'
-import { linkProps, navigate } from '../lib/router'
-import { pageAddress } from '../lib/tipLook'
-import { Backdrop } from '../components/Backdrop'
-import { Icon } from '../components/Icon'
-import { LogoMark } from '../components/Logo'
-import { Reveal } from '../components/Reveal'
-import { TipStage } from '../components/TipStage'
+import { contractUrl, DEMO_HANDLE } from '../../../config'
+import { Backdrop } from '../../../components/Backdrop'
+import { Icon } from '../../../components/Icon'
+import { LogoMark } from '../../../components/Logo'
+import { Reveal } from '../../../components/Reveal'
+import { TipStage } from '../../../components/TipStage'
+import { useI18n } from '../../../i18n'
+import { money, toUnits } from '../../../lib/format'
+import { linkProps } from '../../../lib/router'
+import { pageAddress } from '../../../lib/tipLook'
+import { Accent } from '../components/Accent'
+import { ClaimForm } from '../components/ClaimForm'
+import { StepCard } from '../components/StepCard'
+import { TrackCard } from '../components/TrackCard'
+import { DEMO } from '../demo'
 
-/** Sample creator of the home demo and the step illustrations. */
-const DEMO = { name: 'Ana Rojas', handle: 'ana_draws', price: 3 }
-
-/** A title with one accent part in serif italics: [before, accent, after]. */
-function Accent({ parts }: { parts: [string, string, string] }) {
-  return (
-    <>
-      {parts[0]}
-      <em>{parts[1]}</em>
-      {parts[2]}
-    </>
-  )
-}
-
-export function Home() {
+export function HomePage() {
   const { t, lang } = useI18n()
   const price = toUnits(DEMO.price)
   const host = window.location.host
@@ -71,8 +61,11 @@ export function Home() {
           <p>{t.steps.lead}</p>
         </Reveal>
         <Reveal as="ol" className="steps3" stagger>
-          <li className="card step">
-            <div className="step-viz">
+          <StepCard
+            n={1}
+            item={t.steps.items[0]}
+            vizHidden={false}
+            visual={
               <div className="step-viz-col">
                 <div className="mini mini-claim" aria-hidden="true">
                   <span>…/</span>
@@ -81,11 +74,12 @@ export function Home() {
                 </div>
                 <span className="mini mini-price">{t.creator.price(money(price, lang))}</span>
               </div>
-            </div>
-            <StepText n={1} item={t.steps.items[0]} />
-          </li>
-          <li className="card step">
-            <div className="step-viz" aria-hidden="true">
+            }
+          />
+          <StepCard
+            n={2}
+            item={t.steps.items[1]}
+            visual={
               <div className="share">
                 <span className="mini share-link">
                   <span className="share-url">{pageAddress(host, DEMO.handle)}</span>
@@ -97,11 +91,12 @@ export function Home() {
                   ))}
                 </div>
               </div>
-            </div>
-            <StepText n={2} item={t.steps.items[1]} />
-          </li>
-          <li className="card step">
-            <div className="step-viz" aria-hidden="true">
+            }
+          />
+          <StepCard
+            n={3}
+            item={t.steps.items[2]}
+            visual={
               <div className="mini mini-tip">
                 <span className="plus">+{money(price * 3n, lang)} USDC</span>
                 <span className="when">
@@ -109,9 +104,8 @@ export function Home() {
                 </span>
                 <span className="m">“{t.steps.sampleMessage}”</span>
               </div>
-            </div>
-            <StepText n={3} item={t.steps.items[2]} />
-          </li>
+            }
+          />
         </Reveal>
       </section>
 
@@ -158,8 +152,9 @@ export function Home() {
           <p>{t.next.lead}</p>
         </Reveal>
         <Reveal as="ul" className="tracks" stagger>
-          <li className="card track">
-            <div className="step-viz" aria-hidden="true">
+          <TrackCard
+            item={t.next.items[0]}
+            visual={
               <div className="mini mini-login">
                 <span className="mini-btn">
                   <Icon name="google" />
@@ -170,11 +165,11 @@ export function Home() {
                   {t.connect.email}
                 </span>
               </div>
-            </div>
-            <TrackText item={t.next.items[0]} />
-          </li>
-          <li className="card track">
-            <div className="step-viz" aria-hidden="true">
+            }
+          />
+          <TrackCard
+            item={t.next.items[1]}
+            visual={
               <div className="mini mini-goal">
                 <h4>{t.next.goalName}</h4>
                 <div className="mini-bar">
@@ -189,11 +184,11 @@ export function Home() {
                   {t.next.escrow}
                 </p>
               </div>
-            </div>
-            <TrackText item={t.next.items[1]} />
-          </li>
-          <li className="card track">
-            <div className="step-viz" aria-hidden="true">
+            }
+          />
+          <TrackCard
+            item={t.next.items[2]}
+            visual={
               <div className="mini mini-cred">
                 <span className="medal">
                   <span>S</span>
@@ -208,9 +203,8 @@ export function Home() {
                   </div>
                 </div>
               </div>
-            </div>
-            <TrackText item={t.next.items[2]} />
-          </li>
+            }
+          />
         </Reveal>
       </section>
 
@@ -265,66 +259,5 @@ export function Home() {
         </Reveal>
       </section>
     </div>
-  )
-}
-
-function StepText({ n, item }: { n: number; item: { title: string; body: string } }) {
-  return (
-    <div className="step-txt">
-      <span className="step-n" aria-hidden="true">
-        {n}
-      </span>
-      <h3>{item.title}</h3>
-      <p>{item.body}</p>
-    </div>
-  )
-}
-
-function TrackText({ item }: { item: { title: string; by: string; body: string } }) {
-  return (
-    <div className="track-txt">
-      <h3>{item.title}</h3>
-      <p className="by">{item.by}</p>
-      <p>{item.body}</p>
-    </div>
-  )
-}
-
-/** Username field that hands the handle to the create page (`/create?handle=`). */
-function ClaimForm() {
-  const { t } = useI18n()
-  const helpId = useId()
-  const [handle, setHandle] = useState('')
-  const clean = handle.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24)
-  return (
-    <>
-      <form
-        className="claim"
-        onSubmit={(e) => {
-          e.preventDefault()
-          navigate(clean ? `/create?handle=${clean}` : '/create')
-        }}
-      >
-        <span className="pre" aria-hidden="true">
-          {window.location.host}/
-        </span>
-        <input
-          value={clean}
-          onChange={(e) => setHandle(e.target.value)}
-          placeholder={t.claim.placeholder}
-          aria-label={t.claim.label}
-          aria-describedby={helpId}
-          autoCapitalize="none"
-          autoComplete="off"
-          spellCheck={false}
-        />
-        <button className="btn btn-primary" type="submit">
-          {t.claim.cta}
-        </button>
-      </form>
-      <p className="claim-help" id={helpId}>
-        {t.claim.help}
-      </p>
-    </>
   )
 }
