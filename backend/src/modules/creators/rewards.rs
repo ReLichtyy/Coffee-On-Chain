@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::profile::{check_https_url, check_len, check_multiline_text, normalize};
 use crate::error::ApiError;
+use crate::stellar::MessageScheme;
 
 /// Tips asked of a supporter when the creator never set a number.
 pub const DEFAULT_THRESHOLD: u32 = 3;
@@ -75,7 +76,10 @@ pub struct RewardsUpdate {
     pub exclusive_url: Option<String>,
     /// Unix seconds when the owner signed.
     pub ts: i64,
-    /// SEP-53 signature of [`signed_message`], base64 (or hex).
+    /// How `signature` was made. Missing means SEP-53, what clients sent before Cavos could sign.
+    #[serde(default)]
+    pub scheme: MessageScheme,
+    /// Signature of [`signed_message`] under `scheme`, base64 (or hex).
     pub signature: String,
 }
 
@@ -108,7 +112,7 @@ impl RewardsUpdate {
     }
 }
 
-/// The exact text the owner signs (SEP-53) to save `rewards` on `handle`.
+/// The exact text the owner signs (SEP-53 or Cavos) to save `rewards` on `handle`.
 /// Lines joined with `\n`, no trailing newline; empty fields are empty after
 /// the colon. `text` goes last because it is the only field that may contain
 /// line breaks, so every message maps to exactly one update. The frontend
@@ -136,6 +140,7 @@ mod tests {
             exclusive_text: text.map(Into::into),
             exclusive_url: url.map(Into::into),
             ts: 0,
+            scheme: MessageScheme::default(),
             signature: String::new(),
         }
     }

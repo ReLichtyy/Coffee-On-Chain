@@ -7,6 +7,7 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use ring::digest::{digest, SHA256};
 use ring::signature::{UnparsedPublicKey, ED25519};
+use serde::Deserialize;
 use stellar_xdr::{AccountId, PublicKey, ScAddress, Uint256};
 
 /// Canonical strkey of an address (G... account or C... contract), or `None`
@@ -71,6 +72,27 @@ pub fn verify_cavos_message(address: &str, message: &str, signature: &[u8; 64]) 
     UnparsedPublicKey::new(&ED25519, key)
         .verify(&cavos_message_bytes(message), signature)
         .is_ok()
+}
+
+/// How a wallet signed a message. The scheme travels with the signature
+/// (`scheme` in the request body) because the same bytes verify under only one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MessageScheme {
+    /// SEP-53 (`signMessage` of Freighter and other SEP-43 wallets).
+    #[default]
+    Sep53,
+    /// `signMessage` of a Cavos account.
+    Cavos,
+}
+
+/// Whether `signature` is a `scheme` signature of `message` by the account
+/// `address`. The one place that picks the verifier for a scheme.
+pub fn verify_message(scheme: MessageScheme, address: &str, message: &str, signature: &[u8; 64]) -> bool {
+    match scheme {
+        MessageScheme::Sep53 => verify_signed_message(address, message, signature),
+        MessageScheme::Cavos => verify_cavos_message(address, message, signature),
+    }
 }
 
 /// A 64-byte ed25519 signature as wallets return it: base64 (Freighter, per
@@ -217,6 +239,18 @@ mod tests {
         let unicode = decode_signature(VECTOR_CAVOS_UNICODE).expect("cavos signature");
         assert_eq!(cavos_message_bytes("café ☕"), "Cavos Signed Message:\n9\ncafé ☕".as_bytes());
         assert!(verify_cavos_message(VECTOR_ADDRESS, "café ☕", &unicode));
+    }
+
+    #[test]
+    fn verify_message_picks_the_verifier_of_the_scheme() {
+        let sep53 = decode_signature(VECTOR_SEP53).expect("sep53 signature");
+        let cavos = decode_signature(VECTOR_CAVOS).expect("cavos signature");
+        assert!(verify_message(MessageScheme::Sep53, VECTOR_ADDRESS, VECTOR_MESSAGE, &sep53));
+        assert!(verify_message(MessageScheme::Cavos, VECTOR_ADDRESS, VECTOR_MESSAGE, &cavos));
+        assert!(!verify_message(MessageScheme::Sep53, VECTOR_ADDRESS, VECTOR_MESSAGE, &cavos));
+        assert!(!verify_message(MessageScheme::Cavos, VECTOR_ADDRESS, VECTOR_MESSAGE, &sep53));
+        // A body that does not say defaults to SEP-53.
+        assert_eq!(MessageScheme::default(), MessageScheme::Sep53);
     }
 
     #[test]

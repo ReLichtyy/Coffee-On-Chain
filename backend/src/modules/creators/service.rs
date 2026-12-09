@@ -10,7 +10,7 @@ use crate::error::ApiError;
 use crate::modules::tips::model::TipPage;
 use crate::modules::tips::repository::TipRepository;
 use crate::modules::tips::service::TipService;
-use crate::stellar::{canonical_address, decode_signature, verify_signed_message};
+use crate::stellar::{canonical_address, decode_signature, verify_message, MessageScheme};
 
 #[derive(Debug, Clone)]
 pub struct CreatorService<C, T> {
@@ -53,7 +53,7 @@ impl<C: CreatorRepository, T: TipRepository> CreatorService<C, T> {
         self.tips.page(&record.owner, cursor, limit).await
     }
 
-    /// Saves the off-chain profile of `handle` if `update` carries a SEP-53
+    /// Saves the off-chain profile of `handle` if `update` carries a SEP-53 or Cavos
     /// signature of [`signed_message`] by the handle's owner, signed within
     /// the freshness window around `now` (unix seconds) and later than the
     /// saved profile. Returns the creator with the new profile.
@@ -62,7 +62,7 @@ impl<C: CreatorRepository, T: TipRepository> CreatorService<C, T> {
         let record = self.record_by_handle(handle).await?;
         check_fresh(update.timestamp, now)?;
         let message = profile::signed_message(&record.handle, &profile, update.timestamp);
-        check_owner_signature(&record, &message, &update.signature)?;
+        check_owner_signature(&record, update.scheme, &message, &update.signature)?;
 
         if !self.creators.save_profile(&record.handle, &profile, update.timestamp).await? {
             return Err(ApiError::StaleSignature(
@@ -74,14 +74,14 @@ impl<C: CreatorRepository, T: TipRepository> CreatorService<C, T> {
     }
 
     /// Saves the supporter rewards of `handle` with the same rules as
-    /// [`CreatorService::update_profile`] (owner's SEP-53 signature of
+    /// [`CreatorService::update_profile`] (owner's SEP-53 or Cavos signature of
     /// [`rewards::signed_message`], fresh, newer than the saved one).
     pub async fn update_rewards(&self, handle: &str, update: &RewardsUpdate, now: i64) -> Result<RewardsSummary, ApiError> {
         let rewards = update.rewards()?;
         let record = self.record_by_handle(handle).await?;
         check_fresh(update.ts, now)?;
         let message = rewards::signed_message(&record.handle, &rewards, update.ts);
-        check_owner_signature(&record, &message, &update.signature)?;
+        check_owner_signature(&record, update.scheme, &message, &update.signature)?;
 
         if !self.creators.save_rewards(&record.handle, &rewards, update.ts).await? {
             return Err(ApiError::StaleSignature(
@@ -114,11 +114,11 @@ impl<C: CreatorRepository, T: TipRepository> CreatorService<C, T> {
     }
 }
 
-/// `signature` (base64 or hex) must be the creator owner's SEP-53 signature
-/// of `message`.
-fn check_owner_signature(record: &CreatorRecord, message: &str, signature: &str) -> Result<(), ApiError> {
+/// `signature` (base64 or hex) must be the creator owner's `scheme` signature
+/// (SEP-53 or Cavos) of `message`.
+fn check_owner_signature(record: &CreatorRecord, scheme: MessageScheme, message: &str, signature: &str) -> Result<(), ApiError> {
     let signature = decode_signature(signature).ok_or(ApiError::InvalidSignature)?;
-    if verify_signed_message(&record.owner, message, &signature) {
+    if verify_message(scheme, &record.owner, message, &signature) {
         Ok(())
     } else {
         Err(ApiError::InvalidSignature)

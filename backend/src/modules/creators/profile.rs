@@ -4,6 +4,7 @@
 use serde::Deserialize;
 
 use crate::error::ApiError;
+use crate::stellar::MessageScheme;
 
 pub const DISPLAY_NAME_MAX: usize = 50;
 pub const BIO_MAX: usize = 280;
@@ -42,7 +43,10 @@ pub struct ProfileUpdate {
     pub avatar_url: Option<String>,
     /// Unix seconds when the owner signed.
     pub timestamp: i64,
-    /// SEP-53 signature of [`signed_message`], base64 (or hex).
+    /// How `signature` was made. Missing means SEP-53, what clients sent before Cavos could sign.
+    #[serde(default)]
+    pub scheme: MessageScheme,
+    /// Signature of [`signed_message`] under `scheme`, base64 (or hex).
     pub signature: String,
 }
 
@@ -82,7 +86,7 @@ impl ProfileUpdate {
     }
 }
 
-/// The exact text the owner signs (SEP-53) to save `profile` on `handle`.
+/// The exact text the owner signs (SEP-53 or Cavos) to save `profile` on `handle`.
 /// Lines joined with `\n`, no trailing newline; empty fields are empty after
 /// the colon. `bio` goes last because it is the only field that may contain
 /// line breaks, so every message maps to exactly one profile.
@@ -218,6 +222,7 @@ mod tests {
             bio: bio.map(Into::into),
             avatar_url: avatar.map(Into::into),
             timestamp: 0,
+            scheme: MessageScheme::default(),
             signature: String::new(),
         }
     }

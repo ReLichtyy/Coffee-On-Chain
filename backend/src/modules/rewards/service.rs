@@ -42,7 +42,7 @@ use super::acta::{self, ActaApi, ActaError, IssueRequest, VcStatus};
 use super::chain::{RewardsChain, SendError, TxStatus};
 use super::model::{
     access_message, did_network, vault_address, vc_data, vc_id, wallet_did, Credential, CredentialStatus,
-    CredentialView, ExclusiveRequest, ExclusiveView, MessageScheme, StoredTx, SupporterView,
+    CredentialView, ExclusiveRequest, ExclusiveView, StoredTx, SupporterView,
 };
 use super::repository::CredentialRepository;
 use super::verify::{self, ExpectedDeploy, ExpectedIssue};
@@ -52,7 +52,7 @@ use crate::modules::creators::model::CreatorRecord;
 use crate::modules::creators::profile::check_fresh;
 use crate::modules::creators::repository::CreatorRepository;
 use crate::modules::tips::repository::TipRepository;
-use crate::stellar::{account_public_key, canonical_address, decode_signature, verify_cavos_message, verify_signed_message};
+use crate::stellar::{account_public_key, canonical_address, decode_signature, verify_message};
 use crate::stellar_tx::{
     cap_max_time, decode_envelope, encode_envelope, hash_from_hex, hex, native_asset_contract, network_id, time_bounds,
     tx_hash, PlatformKey,
@@ -348,11 +348,7 @@ where
         check_fresh(request.ts, now)?;
         let signature = decode_signature(&request.signature).ok_or(ApiError::InvalidSignature)?;
         let message = access_message(&record.handle, &wallet, request.ts);
-        let valid = match request.scheme {
-            MessageScheme::Sep53 => verify_signed_message(&wallet, &message, &signature),
-            MessageScheme::Cavos => verify_cavos_message(&wallet, &message, &signature),
-        };
-        if !valid {
+        if !verify_message(request.scheme, &wallet, &message, &signature) {
             return Err(ApiError::InvalidSignature);
         }
 
@@ -994,7 +990,7 @@ mod tests {
     use crate::modules::rewards::repository::SqliteCredentialRepository;
     use crate::modules::tips::model::NewTip;
     use crate::modules::tips::repository::{self as tips_repo, SqliteTipRepository};
-    use crate::stellar::{cavos_message_bytes, sep53_hash};
+    use crate::stellar::{cavos_message_bytes, sep53_hash, MessageScheme};
     use crate::stellar_tx::test_support::{address_arg, call_envelope, i128_arg, invoke_mut, string_arg, with_source_auth};
     use crate::stellar_tx::{invocation, TESTNET_PASSPHRASE};
 
