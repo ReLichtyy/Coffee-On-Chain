@@ -1,6 +1,6 @@
 import { contractUrl, DEMO_HANDLE } from '../../../config'
 import { Backdrop } from '../../../components/Backdrop'
-import { Icon } from '../../../components/Icon'
+import { Icon, type IconName } from '../../../components/Icon'
 import { LogoMark } from '../../../components/Logo'
 import { Reveal } from '../../../components/Reveal'
 import { TipStage } from '../../../components/TipStage'
@@ -13,6 +13,9 @@ import { ClaimForm } from '../components/ClaimForm'
 import { StepCard } from '../components/StepCard'
 import { TrackCard } from '../components/TrackCard'
 import { DEMO } from '../demo'
+
+/** One icon per row of the comparison table, in the order of t.compare.rows. */
+const CMP_ICONS: IconName[] = ['wallet', 'coins', 'users', 'receipt']
 
 export function HomePage() {
   const { t, lang } = useI18n()
@@ -127,10 +130,11 @@ export function HomePage() {
               {t.compare.colNew}
             </span>
           </div>
-          {t.compare.rows.map(([k, a, b]) => (
+          {t.compare.rows.map(([k, a, b], i) => (
             <div className="compare-row" role="row" key={k}>
               <span className="cmp-k" role="rowheader">
-                {k}
+                <Icon name={CMP_ICONS[i]} />
+                <span>{k}</span>
               </span>
               <span className="cmp-old" role="cell">
                 {a}
@@ -154,6 +158,7 @@ export function HomePage() {
         <Reveal as="ul" className="tracks" stagger>
           <TrackCard
             item={t.next.items[0]}
+            icon="bolt"
             visual={
               <div className="mini mini-login">
                 <span className="mini-btn">
@@ -169,6 +174,7 @@ export function HomePage() {
           />
           <TrackCard
             item={t.next.items[1]}
+            icon="lock"
             visual={
               <div className="mini mini-goal">
                 <h4>{t.next.goalName}</h4>
@@ -188,6 +194,7 @@ export function HomePage() {
           />
           <TrackCard
             item={t.next.items[2]}
+            icon="badge"
             visual={
               <div className="mini mini-cred">
                 <span className="medal">

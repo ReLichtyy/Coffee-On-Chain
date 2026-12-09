@@ -1922,7 +1922,37 @@ h3 {
   font-weight: 620;
 }
 .cmp-k {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
   font-weight: 560;
+}
+.cmp-k > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--roast);
+}
+.track-title {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.track-ico {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--leaf-accent) 10%, var(--card));
+  color: var(--leaf-accent);
+}
+.track-ico > svg {
+  width: 19px;
+  height: 19px;
 }
 .cmp-old {
   color: var(--text-3);

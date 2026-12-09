@@ -109,6 +109,50 @@ const ICONS = {
       />
     ),
   },
+  coins: {
+    viewBox: '0 0 20 20',
+    body: (
+      <>
+        <ellipse cx="8" cy="5.5" rx="5" ry="2.2" {...S} />
+        <path d="M3 5.5v3c0 1.2 2.2 2.2 5 2.2s5-1 5-2.2v-3" {...S} />
+        <path d="M7 12.6v1.9c0 1.2 2.2 2.2 5 2.2s5-1 5-2.2v-5c0-1.2-2.2-2.2-5-2.2" {...S} />
+        <path d="M7 12.6c0 1.2 2.2 2.2 5 2.2s5-1 5-2.2" {...S} />
+      </>
+    ),
+  },
+  users: {
+    viewBox: '0 0 20 20',
+    body: (
+      <>
+        <circle cx="7.5" cy="7" r="3" {...S} />
+        <path d="M2 16.5c.6-2.7 2.8-4.3 5.5-4.3s4.9 1.6 5.5 4.3" {...S} strokeLinecap="round" />
+        <path d="M12.8 4.2a3 3 0 0 1 0 5.6M15 12.6c1.5.6 2.6 2 3 3.9" {...S} strokeLinecap="round" />
+      </>
+    ),
+  },
+  receipt: {
+    viewBox: '0 0 20 20',
+    body: (
+      <>
+        <path d="M4.5 2.5h11v15l-2.2-1.4-2.2 1.4-2.2-1.4-2.2 1.4-2.2-1.4V2.5Z" {...S} strokeLinejoin="round" />
+        <path d="M7.5 6.5h5M7.5 9.5h5M7.5 12.5h3" {...S} strokeLinecap="round" />
+      </>
+    ),
+  },
+  bolt: {
+    viewBox: '0 0 20 20',
+    body: <path d="M11 2.5 4.5 11h5l-1 6.5L15.5 9h-5l.5-6.5Z" {...S} strokeLinejoin="round" />,
+  },
+  badge: {
+    viewBox: '0 0 20 20',
+    body: (
+      <>
+        <circle cx="10" cy="8" r="5" {...S} />
+        <path d="m7.2 12.2-1.2 5.3 4-2 4 2-1.2-5.3" {...S} strokeLinejoin="round" />
+        <path d="m8 8 1.4 1.4L12.2 6.6" {...S} strokeLinecap="round" strokeLinejoin="round" />
+      </>
+    ),
+  },
   google: {
     viewBox: '0 0 20 20',
     body: (
