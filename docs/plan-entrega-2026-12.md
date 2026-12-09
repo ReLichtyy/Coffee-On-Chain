@@ -39,7 +39,7 @@ Nada se entrega hasta que todo esto esté tildado o recortado a propósito.
 | Revisar si cada track pide algo aparte para postularse a su premio | sin asignar | pendiente |
 | Video o guion de la demo | sin asignar | en curso (guion listo, falta grabar) |
 | Pitch (slides) | sin asignar | en curso (guion listo, faltan slides y TODOs) |
-| Borrador del scope of work con la plantilla oficial | sin asignar | en curso (borrador listo, faltan TODOs y pasar a plantilla) |
+| Borrador del scope of work con la plantilla oficial | sin asignar | en curso (pasado a una copia de la plantilla en Google Docs, en inglés; faltan los datos del equipo: nombre, contacto, capítulo y su lead) |
 | README con cómo correrlo y links a todo lo anterior | equipo | en curso (faltan links finales a video y slides) |
 | Ningún secreto en el repo (claves, seeds, `.env`) | equipo | hecho |
 
