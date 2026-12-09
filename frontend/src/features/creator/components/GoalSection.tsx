@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ApiError } from '../../../api/client'
+import { Field } from '../../../components/ui/Field'
 import { fetchCurrentGoal, fetchGoal } from '../../../api/goals'
 import type { Goal } from '../../../api/goals'
 import { accountUrl, contractUrl, txUrl } from '../../../config'
@@ -666,29 +667,27 @@ function Contribute({ goal, actions }: { goal: Goal; actions: GoalActions }) {
       <h3 className="panel-title" id={`${formId}-title`}>
         {t.goal.contributeTitle}
       </h3>
-      <label className="field">
-        <span>{t.goal.amount}</span>
-        <input
-          ref={inputRef}
-          inputMode="decimal"
-          autoComplete="off"
-          value={text}
-          placeholder="5"
-          onChange={(e) => {
-            setText(e.target.value)
-            setProblem(null)
-          }}
-          disabled={locked}
-          aria-invalid={problem !== null}
-          aria-describedby={`${formId}-help ${formId}-problem`}
-        />
-        <small className="muted" id={`${formId}-help`}>
-          {t.goal.amountHelp(money(remaining, lang))}
-        </small>
-      </label>
-      <p id={`${formId}-problem`} className={problem ? 'error' : 'sr-only'} role={problem ? 'alert' : undefined}>
-        {problem === 'amount' ? t.goalProblems.amount : problem === 'amountOver' ? t.goalProblems.amountOver(money(remaining, lang)) : ''}
-      </p>
+      <Field
+        label={t.goal.amount}
+        help={t.goal.amountHelp(money(remaining, lang))}
+        error={problem === 'amount' ? t.goalProblems.amount : problem === 'amountOver' ? t.goalProblems.amountOver(money(remaining, lang)) : null}
+      >
+        {(control) => (
+          <input
+            {...control}
+            ref={inputRef}
+            inputMode="decimal"
+            autoComplete="off"
+            value={text}
+            placeholder="5"
+            onChange={(e) => {
+              setText(e.target.value)
+              setProblem(null)
+            }}
+            disabled={locked}
+          />
+        )}
+      </Field>
       {valid && <p className="fine">{t.goal.refundNote(money(afterTrustlessFee(amount), lang))}</p>}
 
       {wallet?.kind === 'cavos' ? (
@@ -731,20 +730,18 @@ function CompleteGoal({ wallet, goal, actions }: { wallet: Wallet; goal: Goal; a
         {t.goal.completeTitle}
       </h3>
       <p className="muted">{t.goal.completeLead}</p>
-      <label className="field">
-        <span>{t.goal.evidenceLabel}</span>
-        <textarea
-          value={evidence}
-          maxLength={GOAL_EVIDENCE_MAX}
-          rows={3}
-          onChange={(e) => setEvidence(e.target.value)}
-          disabled={locked}
-          aria-describedby={`${formId}-help`}
-        />
-        <small className="muted" id={`${formId}-help`}>
-          {t.goal.evidenceHelp} {t.goal.counter(evidence.length, GOAL_EVIDENCE_MAX)}
-        </small>
-      </label>
+      <Field label={t.goal.evidenceLabel} help={<>{t.goal.evidenceHelp} {t.goal.counter(evidence.length, GOAL_EVIDENCE_MAX)}</>}>
+        {(control) => (
+          <textarea
+            {...control}
+            value={evidence}
+            maxLength={GOAL_EVIDENCE_MAX}
+            rows={3}
+            onChange={(e) => setEvidence(e.target.value)}
+            disabled={locked}
+          />
+        )}
+      </Field>
       <button type="submit" className="btn btn-primary btn-block" disabled={locked}>
         {label(phase, t.goal.complete)}
       </button>
@@ -810,13 +807,12 @@ function CreateGoal({
     deadline: useRef<HTMLInputElement>(null),
   }
   const { act, busy, locked, phase, clearStatus } = actions
-  const problemId = `${formId}-problem`
   const set = (field: keyof CreateDraft) => (e: { target: { value: string } }) => {
     setDraft((d) => ({ ...d, [field]: e.target.value }))
     setProblem(null)
   }
-  /** The field's help, plus the problem text while that field is the invalid one. */
-  const describedBy = (field: CreateProblem, helpId: string) => (problem === field ? `${helpId} ${problemId}` : helpId)
+  /** The problem text, only on the field that has it. */
+  const errorOf = (field: CreateProblem) => (problem === field ? t.goalProblems[field] : null)
 
   function start() {
     setDraft(emptyDraft())
@@ -868,7 +864,6 @@ function CreateGoal({
       </div>
     )
 
-  const problemText = problem ? t.goalProblems[problem] : ''
   return (
     <form className="panel goal-action goal-form" aria-labelledby={`${formId}-title`} onSubmit={submit} noValidate>
       <h3 className="panel-title" id={`${formId}-title`}>
@@ -877,78 +872,59 @@ function CreateGoal({
       <p className="muted">{t.goal.createLead}</p>
       <p className="goal-privacy">{t.goal.privacy}</p>
 
-      <label className="field">
-        <span>{t.goal.goalTitle}</span>
-        <input
-          ref={fields.title}
-          value={draft.title}
-          maxLength={GOAL_TITLE_MAX}
-          onChange={set('title')}
-          disabled={locked}
-          aria-invalid={problem === 'title'}
-          aria-describedby={describedBy('title', `${formId}-title-help`)}
-        />
-        <small className="muted" id={`${formId}-title-help`}>
-          {t.goal.counter(draft.title.length, GOAL_TITLE_MAX)}
-        </small>
-      </label>
+      <Field label={t.goal.goalTitle} help={t.goal.counter(draft.title.length, GOAL_TITLE_MAX)} error={errorOf('title')}>
+        {(control) => (
+          <input {...control} ref={fields.title} value={draft.title} maxLength={GOAL_TITLE_MAX} onChange={set('title')} disabled={locked} />
+        )}
+      </Field>
 
-      <label className="field">
-        <span>{t.goal.goalDescription}</span>
-        <textarea
-          ref={fields.description}
-          value={draft.description}
-          maxLength={GOAL_DESCRIPTION_MAX}
-          rows={3}
-          onChange={set('description')}
-          disabled={locked}
-          aria-invalid={problem === 'description'}
-          aria-describedby={describedBy('description', `${formId}-desc-help`)}
-        />
-        <small className="muted" id={`${formId}-desc-help`}>
-          {t.goal.counter(draft.description.length, GOAL_DESCRIPTION_MAX)}
-        </small>
-      </label>
+      <Field
+        label={t.goal.goalDescription}
+        help={t.goal.counter(draft.description.length, GOAL_DESCRIPTION_MAX)}
+        error={errorOf('description')}
+      >
+        {(control) => (
+          <textarea
+            {...control}
+            ref={fields.description}
+            value={draft.description}
+            maxLength={GOAL_DESCRIPTION_MAX}
+            rows={3}
+            onChange={set('description')}
+            disabled={locked}
+          />
+        )}
+      </Field>
 
-      <label className="field">
-        <span>{t.goal.target}</span>
-        <input
-          ref={fields.target}
-          inputMode="decimal"
-          autoComplete="off"
-          value={draft.target}
-          placeholder="50"
-          onChange={set('target')}
-          disabled={locked}
-          aria-invalid={problem === 'target'}
-          aria-describedby={describedBy('target', `${formId}-target-help`)}
-        />
-        <small className="muted" id={`${formId}-target-help`}>
-          {t.goal.targetHelp}
-        </small>
-      </label>
+      <Field label={t.goal.target} help={t.goal.targetHelp} error={errorOf('target')}>
+        {(control) => (
+          <input
+            {...control}
+            ref={fields.target}
+            inputMode="decimal"
+            autoComplete="off"
+            value={draft.target}
+            placeholder="50"
+            onChange={set('target')}
+            disabled={locked}
+          />
+        )}
+      </Field>
 
-      <label className="field">
-        <span>{t.goal.deadline}</span>
-        <input
-          ref={fields.deadline}
-          type="datetime-local"
-          value={draft.deadline}
-          min={toLocalInput(new Date(now + GOAL_MIN_DURATION_S * 1000 + 60_000))}
-          max={toLocalInput(new Date(now + GOAL_MAX_DURATION_S * 1000))}
-          onChange={set('deadline')}
-          disabled={locked}
-          aria-invalid={problem === 'deadline'}
-          aria-describedby={describedBy('deadline', `${formId}-deadline-help`)}
-        />
-        <small className="muted" id={`${formId}-deadline-help`}>
-          {t.goal.deadlineHelp}
-        </small>
-      </label>
-
-      <p id={problemId} className={problem ? 'error' : 'sr-only'} role={problem ? 'alert' : undefined}>
-        {problemText}
-      </p>
+      <Field label={t.goal.deadline} help={t.goal.deadlineHelp} error={errorOf('deadline')}>
+        {(control) => (
+          <input
+            {...control}
+            ref={fields.deadline}
+            type="datetime-local"
+            value={draft.deadline}
+            min={toLocalInput(new Date(now + GOAL_MIN_DURATION_S * 1000 + 60_000))}
+            max={toLocalInput(new Date(now + GOAL_MAX_DURATION_S * 1000))}
+            onChange={set('deadline')}
+            disabled={locked}
+          />
+        )}
+      </Field>
 
       <div className="setup-row">
         <button type="submit" className="btn btn-primary" disabled={locked}>
