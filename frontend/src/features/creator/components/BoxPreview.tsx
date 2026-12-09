@@ -36,6 +36,7 @@ export function BoxPreview({ creator, name, avatar, tips }: { creator: Creator; 
         wall={wall}
         look={look}
         onLookChange={setLook}
+        demoNote={t.creator.boxPreviewPayNote}
       />
       <ReadmeEmbed handle={creator.handle} look={look} />
     </section>

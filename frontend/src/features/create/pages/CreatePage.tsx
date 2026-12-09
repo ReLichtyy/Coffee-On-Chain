@@ -88,7 +88,14 @@ export function CreatePage() {
             <p className="create-lead">{t.create.lead}</p>
             <div className="preview-l">
               <p className="state-t">{t.create.preview}</p>
-              <TipStage flat name={`@${previewHandle}`} handle={previewHandle} subtitle={t.create.previewLater} price={previewPrice} />
+              <TipStage
+                flat
+                name={`@${previewHandle}`}
+                handle={previewHandle}
+                subtitle={t.create.previewLater}
+                price={previewPrice}
+                demoNote={t.create.previewPayNote}
+              />
             </div>
           </Reveal>
 

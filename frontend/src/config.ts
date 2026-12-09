@@ -42,6 +42,15 @@ export const DEMO_HANDLE: string | null = parseConfigHandle(
   import.meta.env.VITE_DEMO_HANDLE as string | undefined,
 )
 
+/**
+ * Registered testnet creator targeted by the interactive hero tip box on `/`.
+ * Uses `VITE_DEMO_HANDLE` when configured, or falls back to the seeded
+ * `@cafecito_demo` creator on the default testnet contract so local dev and
+ * deploys without `VITE_DEMO_HANDLE` still support live testnet tips.
+ */
+export const HERO_HANDLE: string | null =
+  DEMO_HANDLE ?? (envContractId && envContractId.length > 0 ? null : 'cafecito_demo')
+
 export const RPC_URL ='https://soroban-testnet.stellar.org'
 export const HORIZON_URL = 'https://horizon-testnet.stellar.org'
 export const NETWORK_PASSPHRASE = 'Test SDF Network ; September 2015'

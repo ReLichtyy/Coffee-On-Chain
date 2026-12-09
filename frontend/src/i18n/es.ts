@@ -35,6 +35,7 @@ export const es: Messages = {
     titleB: 'on-chain.',
     lead: 'Recibí cafecitos en USDC con una página que se ve como vos.',
     seeReal: 'o mirá una de verdad:',
+    openDemoPage: (h) => `Ver página de @${h}`,
   },
   demo: {
     role: 'Ilustradora',
@@ -129,7 +130,8 @@ export const es: Messages = {
     direct: 'Directo a su wallet',
     receipt: 'Recibo verificable',
     testnet: 'Testnet: USDC de prueba, sin valor real.',
-    demoTried: 'Esto es una demo: no se mueve dinero. En una página real, acá firmás el pago.',
+    backToBox: 'Volver',
+    demoTried: 'Vista previa sin creador conectado. Creá tu página para probar pagos reales en testnet.',
     customize: {
       label: 'Personalizá tu caja',
       color: 'Color',
@@ -155,6 +157,7 @@ export const es: Messages = {
     lead: 'Tu usuario y el precio de tu cafecito quedan registrados en el contrato. Las propinas llegan directo a la wallet con la que la creás.',
     preview: 'Así se va a ver, a tu manera',
     previewLater: 'Nombre, foto y bio, después',
+    previewPayNote: 'Esto es una vista previa. Creá tu página para recibir cafecitos en testnet.',
     stepsLabel: 'Pasos para crear tu página',
     stepState: { done: 'listo', now: 'en curso', todo: 'pendiente' },
     stepWallet: 'Tu wallet',
@@ -268,6 +271,7 @@ export const es: Messages = {
     own: 'Esta es tu página. Compartí el link para recibir cafecitos.',
     boxTitle: 'Tu caja de propinas',
     boxLead: 'Elegí un color, un banner y si mostrar el muro: abajo se actualiza al instante el embed en Markdown para tu README.',
+    boxPreviewPayNote: 'Esta es la vista previa de tu caja. Quien visite tu página firma el pago acá en testnet.',
     embed: {
       title: 'Tarjeta para tu README',
       lead: 'Pegá esta tarjeta viva en GitHub o en cualquier archivo Markdown. Muestra los datos reales on-chain y lleva directo a esta página.',

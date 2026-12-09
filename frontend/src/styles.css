@@ -1139,6 +1139,10 @@ h3 {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 /* Fits inside a column (create preview). */
+.tip-stage .tip-aside {
+  width: min(380px, 100%);
+  min-width: 0;
+}
 .tip-stage.is-flat {
   padding: 18px 16px;
   border-radius: 26px;
@@ -3207,6 +3211,12 @@ h3 {
 }
 .tipw-setup {
   font-size: 14px;
+}
+.tipw-setup-back {
+  display: block;
+  margin: 10px auto 0;
+  font-size: 13px;
+  color: var(--text-2);
 }
 /* Inside the tip box the setup buttons take the box's accent, like the pay button. */
 .tipw-setup .btn-primary {
