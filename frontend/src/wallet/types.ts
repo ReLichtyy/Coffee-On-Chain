@@ -27,8 +27,9 @@ export interface Wallet {
   readonly sponsored?: SponsoredActions
   /**
    * Present when the wallet can sign an arbitrary text. Used to prove who owns
-   * a wallet for off-chain actions: editing a page (docs/decisiones/0010) or
-   * reading a supporter's exclusive content.
+   * a wallet for off-chain actions: editing a page's profile and rewards
+   * (docs/decisiones/0010, 0014) or reading a supporter's exclusive content.
+   * The backend verifies each scheme (`scheme` goes with the signature).
    */
   readonly messageSigner?: MessageSigner
 }
@@ -46,14 +47,6 @@ export interface MessageSigner {
   readonly scheme: MessageScheme
   /** Signs `message` with the wallet's address and resolves to the base64 ed25519 signature. Rejects with a `SignMessageError`. */
   sign(message: string): Promise<string>
-}
-
-/**
- * The wallet's signer when it signs SEP-53, the scheme the backend checks for
- * page owners (profile and rewards edits). Null otherwise.
- */
-export function sep53Signer(wallet: Wallet): MessageSigner | null {
-  return wallet.messageSigner?.scheme === 'sep53' ? wallet.messageSigner : null
 }
 
 /**

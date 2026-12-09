@@ -1,6 +1,7 @@
 import type { Creator } from 'coffee'
 import { ApiError, bool, getJson, int, isNotFound, nullableStr, putJson, record, seg, str, units } from './client'
 import type { Json } from './client'
+import type { MessageScheme } from '../wallet'
 
 // Creator reads and the signed profile edit, served by
 // backend/src/modules/creators. A missing creator or handle (404
@@ -39,7 +40,9 @@ export interface CreatorWithProfile {
 export interface ProfileUpdate extends Profile {
   /** Unix seconds when the owner signed. */
   timestamp: number
-  /** Base64 SEP-53 signature of the profile message (services/profile.ts). */
+  /** How the message was signed; the backend verifies that scheme (SEP-53 when missing). */
+  scheme: MessageScheme
+  /** Base64 signature of the profile message (services/profile.ts) under `scheme`. */
   signature: string
 }
 

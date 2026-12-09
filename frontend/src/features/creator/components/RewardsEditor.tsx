@@ -16,7 +16,6 @@ import {
   wouldDeleteExclusive,
 } from '../../../services/supporter'
 import type { RewardsDraft, RewardsErrorKey, SignPhase } from '../../../services/supporter'
-import { sep53Signer } from '../../../wallet'
 import type { Wallet } from '../../../wallet'
 
 /** The text of a rewards error: field problems name their limits. */
@@ -39,7 +38,7 @@ type Preload = { state: 'idle' } | { state: 'loading'; phase: SignPhase | null }
 /**
  * "Edit rewards" for the page's owner: tips needed for the Supporter
  * credential, and the exclusive text and link it unlocks. Signed with the
- * wallet (SEP-53) and saved off-chain by the backend, like the profile.
+ * wallet (SEP-53, or Cavos' own scheme) and saved off-chain by the backend, like the profile.
  * The text and link are private: when there are some, opening the form asks
  * the wallet to sign the access message and fills them in, so changing only
  * the threshold keeps them. If that read fails the fields start empty, and
@@ -154,7 +153,7 @@ export function RewardsEditor({
     </div>
   )
 
-  if (!sep53Signer(wallet)) return <p className="muted">{t.rewards.needsBrowserWallet}</p>
+  if (!wallet.messageSigner) return <p className="muted">{t.rewards.needsBrowserWallet}</p>
 
   if (!open)
     return (

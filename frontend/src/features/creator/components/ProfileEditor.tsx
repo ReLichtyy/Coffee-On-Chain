@@ -5,12 +5,11 @@ import type { CreatorWithProfile, Profile } from '../../../api/creators'
 import { useI18n } from '../../../i18n'
 import { AVATAR_URL_MAX, BIO_MAX, DISPLAY_NAME_MAX, profileErrorKey, updateProfile } from '../../../services/profile'
 import type { ProfileDraft, ProfileErrorKey, ProfilePhase } from '../../../services/profile'
-import { sep53Signer } from '../../../wallet'
 import type { Wallet } from '../../../wallet'
 
 /**
  * "Edit profile" for the page's owner: a form for name, bio and photo URL,
- * signed with the wallet (SEP-53) and saved off-chain by the backend.
+ * signed with the wallet (SEP-53, or Cavos' own scheme) and saved off-chain by the backend.
  */
 export function ProfileEditor({
   wallet,
@@ -75,7 +74,7 @@ export function ProfileEditor({
   // the body switches between the note, the edit button and the form.
   const titleId = `${formId}-title`
   let body: ReactNode | undefined
-  if (!sep53Signer(wallet)) body = <p className="muted">{t.profile.needsBrowserWallet}</p>
+  if (!wallet.messageSigner) body = <p className="muted">{t.profile.needsBrowserWallet}</p>
   else if (!open)
     body = (
       <>
