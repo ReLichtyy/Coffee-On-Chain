@@ -1,13 +1,13 @@
 import { txUrl } from '../config'
 import { useI18n } from '../i18n'
-import { dateTime, shortAddress } from '../lib/format'
+import { dateTime, money, shortAddress } from '../lib/format'
 import { Icon } from './Icon'
 import { LogoMark } from './Logo'
 
 /** What the pass shows: the tip as it was sent, kept after the form resets. */
 export interface PassData {
-  /** Already formatted, e.g. "9.00". */
-  amount: string
+  /** Token units; formatted in the reader's locale when shown. */
+  amount: bigint
   coffees: number
   handle: string
   message: string
@@ -44,7 +44,7 @@ export function TipPass({ pass }: { pass: PassData }) {
             </span>
           </div>
           <p className="pass-amt">
-            <b>{pass.amount}</b>
+            <b>{money(pass.amount, lang)}</b>
             <span>USDC</span>
           </p>
           <p className="pass-for">
@@ -70,7 +70,7 @@ export function TipPass({ pass }: { pass: PassData }) {
             </div>
             <div>
               <dt>{p.fee}</dt>
-              <dd className="zero">0.00 USDC</dd>
+              <dd className="zero">{money(0n, lang)} USDC</dd>
             </div>
           </dl>
         </div>

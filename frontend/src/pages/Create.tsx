@@ -23,7 +23,7 @@ type StepState = 'done' | 'now' | 'todo'
 
 export function Create() {
   const { t } = useI18n()
-  const { account, refresh } = useAccount()
+  const { account, loadFailed, refresh } = useAccount()
   const { wallet, connectExtension, connecting } = useWallet()
   // Registering still goes through a browser wallet: its account pays the fee.
   const cavosOnly = wallet?.kind === 'cavos'
@@ -116,12 +116,12 @@ export function Create() {
                   </button>
                 </SetupCard>
               ) : (
-                !wallet && <AccountSetup account={account} refresh={refresh} extensionOnly />
+                !wallet && <AccountSetup account={account} refresh={refresh} loadFailed={loadFailed} extensionOnly />
               )}
             </Step>
 
             <Step n={2} state={accountState} title={t.create.stepAccount} chip={accountOk && <span className="chip">{t.create.testnet}</span>}>
-              {walletOk && !accountOk && <AccountSetup account={account} refresh={refresh} extensionOnly />}
+              {walletOk && !accountOk && <AccountSetup account={account} refresh={refresh} loadFailed={loadFailed} extensionOnly />}
             </Step>
 
             <Step n={3} state={pageState} title={t.create.stepPage}>

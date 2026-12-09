@@ -331,8 +331,8 @@ function SupporterPanel({
 
   if (load.state === 'loading')
     return (
-      <div className="panel supporter-card">
-        <p className="muted">{t.supporter.loading}</p>
+      <div className="skel supporter-skel" role="status">
+        <span className="sr-only">{t.supporter.loading}</span>
       </div>
     )
   if (load.state === 'unavailable')

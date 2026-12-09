@@ -1,6 +1,7 @@
-import { Asset, BASE_FEE, Horizon, Operation, TransactionBuilder } from '@stellar/stellar-sdk'
+import { Asset, BASE_FEE, Horizon, NotFoundError, Operation, TransactionBuilder } from '@stellar/stellar-sdk'
 import { FRIENDBOT_URL, HORIZON_URL, NETWORK_PASSPHRASE, USDC_CODE, USDC_ISSUER } from '../config'
 import type { PhaseListener } from '../lib/contract'
+import { balanceUnits } from '../lib/format'
 import type { Wallet } from '../wallet'
 
 // Getting a wallet ready to use USDC on testnet: account activated and USDC
@@ -13,7 +14,8 @@ const USDC = { code: USDC_CODE, issuer: USDC_ISSUER }
 export interface Account {
   exists: boolean
   hasUsdc: boolean
-  usdc: number
+  /** USDC balance in token units (7 decimals), read exactly from Horizon's decimal string. */
+  usdc: bigint
   xlm: number
 }
 
@@ -23,17 +25,24 @@ function horizon(): Horizon.Server {
   return horizonServer
 }
 
+/**
+ * The account as Horizon sees it. Only Horizon's 404 means the account does
+ * not exist yet; any other failure (network, rate limit, Horizon down) is
+ * thrown, so a flaky Horizon never reads as "activate your account".
+ */
 export async function loadAccount(address: string): Promise<Account> {
+  let acc: Horizon.AccountResponse
   try {
-    const acc = await horizon().loadAccount(address)
-    const usdc = acc.balances.find(
-      (b) => 'asset_code' in b && b.asset_code === USDC_CODE && 'asset_issuer' in b && b.asset_issuer === USDC_ISSUER,
-    )
-    const xlm = acc.balances.find((b) => b.asset_type === 'native')
-    return { exists: true, hasUsdc: !!usdc, usdc: usdc ? Number(usdc.balance) : 0, xlm: xlm ? Number(xlm.balance) : 0 }
-  } catch {
-    return { exists: false, hasUsdc: false, usdc: 0, xlm: 0 }
+    acc = await horizon().loadAccount(address)
+  } catch (err) {
+    if (err instanceof NotFoundError) return { exists: false, hasUsdc: false, usdc: 0n, xlm: 0 }
+    throw err
   }
+  const usdc = acc.balances.find(
+    (b) => 'asset_code' in b && b.asset_code === USDC_CODE && 'asset_issuer' in b && b.asset_issuer === USDC_ISSUER,
+  )
+  const xlm = acc.balances.find((b) => b.asset_type === 'native')
+  return { exists: true, hasUsdc: !!usdc, usdc: usdc ? balanceUnits(usdc.balance) : 0n, xlm: xlm ? Number(xlm.balance) : 0 }
 }
 
 /** Creates the wallet's account on testnet: sponsored by the relayer, or funded by Friendbot. */

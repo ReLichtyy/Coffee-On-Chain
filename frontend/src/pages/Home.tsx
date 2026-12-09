@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { contractUrl, DEMO_HANDLE } from '../config'
 import { useI18n } from '../i18n'
+import { money, toUnits } from '../lib/format'
 import { linkProps, navigate } from '../lib/router'
 import { pageAddress } from '../lib/tipLook'
 import { Backdrop } from '../components/Backdrop'
@@ -24,7 +25,8 @@ function Accent({ parts }: { parts: [string, string, string] }) {
 }
 
 export function Home() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const price = toUnits(DEMO.price)
   const host = window.location.host
   return (
     <div className="home">
@@ -49,14 +51,13 @@ export function Home() {
         <Reveal className="hero-vis" delay={2}>
           <TipStage
             readme
-            widget
             name={DEMO.name}
             handle={DEMO.handle}
             subtitle={t.demo.role}
             price={DEMO.price}
             wall={[
-              { message: t.demo.peek[0], amount: '3.00' },
-              { message: t.demo.peek[1], amount: '15.00' },
+              { message: t.demo.peek[0], amount: money(price, lang) },
+              { message: t.demo.peek[1], amount: money(price * 5n, lang) },
             ]}
           />
         </Reveal>
@@ -78,7 +79,7 @@ export function Home() {
                   <b>{DEMO.handle}</b>
                   <i>{t.steps.create}</i>
                 </div>
-                <span className="mini mini-price">{t.creator.price(DEMO.price.toFixed(2))}</span>
+                <span className="mini mini-price">{t.creator.price(money(price, lang))}</span>
               </div>
             </div>
             <StepText n={1} item={t.steps.items[0]} />
@@ -102,7 +103,7 @@ export function Home() {
           <li className="card step">
             <div className="step-viz" aria-hidden="true">
               <div className="mini mini-tip">
-                <span className="plus">+{(DEMO.price * 3).toFixed(2)} USDC</span>
+                <span className="plus">+{money(price * 3n, lang)} USDC</span>
                 <span className="when">
                   {t.ticket.justNow} · {t.creator.txShort}
                 </span>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { USDC_FAUCET } from '../config'
 import { errorKey } from '../lib/contract'
+import { money } from '../lib/format'
 import type { ErrorKey, Phase } from '../lib/contract'
 import { activateAccount, addUsdcTrustline, loadAccount } from '../services/account'
 import type { Account } from '../services/account'
@@ -12,44 +13,77 @@ import { ConnectOptions } from './ConnectOptions'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
 
-/** Loads the connected wallet's account (exists, USDC trustline, balances). */
+/** The last read of an address's account: what Horizon returned, or that reading it failed. */
+type AccountRead = { address: string; account: Account } | { address: string; failed: true }
+
+/**
+ * Loads the connected wallet's account (exists, USDC trustline, balances).
+ * `loadFailed` is true when Horizon could not be read and no account is known
+ * yet: pass it to AccountSetup, which offers "Try again". `refresh` rejects
+ * when the read fails and keeps the last account it had.
+ */
 export function useAccount() {
   const { address } = useWallet()
-  const [account, setAccount] = useState<Account | null>(null)
+  const [read, setRead] = useState<AccountRead | null>(null)
   const refresh = useCallback(async () => {
-    setAccount(address ? await loadAccount(address) : null)
+    if (!address) return
+    try {
+      const account = await loadAccount(address)
+      setRead({ address, account })
+    } catch (err) {
+      setRead((prev) => (prev?.address === address && 'account' in prev ? prev : { address, failed: true }))
+      throw err
+    }
   }, [address])
   useEffect(() => {
+    if (!address) return
     let live = true
-    if (address) loadAccount(address).then((a) => live && setAccount(a))
+    loadAccount(address).then(
+      (account) => live && setRead({ address, account }),
+      (err: unknown) => {
+        console.error(`[setup] reading the account of ${address} from Horizon failed`, err)
+        if (live) setRead({ address, failed: true })
+      },
+    )
     return () => {
       live = false
     }
   }, [address])
-  return { address, account: address ? account : null, refresh }
+  const current = address && read?.address === address ? read : null
+  return {
+    address,
+    account: current && 'account' in current ? current.account : null,
+    loadFailed: !!current && 'failed' in current,
+    refresh,
+  }
 }
 
 /**
  * Walks the wallet up to being able to use USDC on testnet: connected,
- * account activated and USDC trustline added. `needUsdc` also asks for balance.
+ * account activated and USDC trustline added. `needUsdc` (token units) also
+ * asks for balance.
  * A sponsored wallet (Cavos) gets the account and trustline automatically; a
  * browser wallet does each step with a button. `extensionOnly` offers only
- * browser wallets for connecting. Renders nothing once everything is in place.
+ * browser wallets for connecting. `loadFailed` (from useAccount): the account
+ * could not be read, so it shows the failure and "Try again" instead of
+ * "Checking". Renders nothing once everything is in place.
  */
 export function AccountSetup({
   account,
   refresh,
-  needUsdc = 0,
+  loadFailed = false,
+  needUsdc = 0n,
   extensionOnly = false,
 }: {
   account: Account | null
   refresh: () => Promise<void>
-  needUsdc?: number
+  loadFailed?: boolean
+  needUsdc?: bigint
   extensionOnly?: boolean
 }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { wallet, cavos } = useWallet()
-  const [busy, setBusy] = useState<Phase | 'activating' | null>(null)
+  const [busy, setBusy] = useState<Phase | 'activating' | 'checking' | null>(null)
   const [error, setError] = useState<ErrorKey | null>(null)
 
   /** With a `signal`, an aborted run leaves the state alone: whoever aborted it owns it. */
@@ -151,6 +185,25 @@ export function AccountSetup({
       </div>
     )
 
+  if (!account && loadFailed)
+    return (
+      <SetupCard icon="alert">
+        <p role="alert">{t.setup.loadFailed}</p>
+        <button
+          className="btn btn-primary btn-block"
+          disabled={!!busy}
+          onClick={() => {
+            setBusy('checking')
+            // run() reads the account again once its step is done; here there is no step.
+            void run(() => Promise.resolve())
+          }}
+        >
+          {busy && <span className="spin" aria-hidden="true" />}
+          {busy ? t.setup.checking : t.setup.retry}
+        </button>
+      </SetupCard>
+    )
+
   if (!account)
     return (
       <p className="setup setup-checking" role="status">
@@ -221,17 +274,27 @@ export function AccountSetup({
   if (account.usdc < needUsdc)
     return (
       <SetupCard icon="wallet">
-        <p>{t.setup.funds(account.usdc.toFixed(2), needUsdc)}</p>
+        <p>{t.setup.funds(money(account.usdc, lang), money(needUsdc, lang))}</p>
         <AddressBox address={wallet.address} />
         <div className="setup-row">
           <a className="btn btn-primary" href={USDC_FAUCET} target="_blank" rel="noreferrer">
             {t.setup.faucet}
             <span aria-hidden="true">↗</span>
           </a>
-          <button className="btn btn-ghost" onClick={() => refresh()}>
-            {t.setup.haveThem}
+          <button
+            className="btn btn-ghost"
+            disabled={!!busy}
+            onClick={() => {
+              setBusy('checking')
+              // run() reads the account again and shows the error here if Horizon fails.
+              void run(() => Promise.resolve())
+            }}
+          >
+            {busy && <span className="spin" aria-hidden="true" />}
+            {busy ? t.setup.checking : t.setup.haveThem}
           </button>
         </div>
+        {errorLine}
       </SetupCard>
     )
 

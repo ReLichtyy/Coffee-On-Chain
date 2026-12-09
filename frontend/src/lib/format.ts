@@ -10,6 +10,20 @@ export function usdc(units: bigint): string {
   return `${whole}.${decimals}`
 }
 
+const MONEY_FORMATS: Partial<Record<Lang, Intl.NumberFormat>> = {}
+
+/**
+ * Token units as an amount on screen: always two decimals, in the reader's
+ * locale ("1,234.50" in English, "3,00" in Spanish). Sub-cent dust is cut,
+ * not rounded, like `usdc`. The one formatter for USDC shown to people;
+ * `usdc` stays for machine text (inputs, URLs, numbers).
+ */
+export function money(units: bigint, lang: Lang): string {
+  MONEY_FORMATS[lang] ??= new Intl.NumberFormat(lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const cents = units / (USDC_UNIT / 100n)
+  return MONEY_FORMATS[lang].format(Number(cents) / 100)
+}
+
 /** "3" or "2.5" to token units. */
 export function toUnits(amount: number): bigint {
   return BigInt(Math.round(amount * 100)) * (USDC_UNIT / 100n)
@@ -25,6 +39,17 @@ export function parseUsdc(text: string): bigint | null {
   if (!match) return null
   const cents = BigInt(match[1]) * 100n + BigInt((match[2] ?? '').padEnd(2, '0'))
   return cents * (USDC_UNIT / 100n)
+}
+
+/**
+ * A balance as Horizon writes it ("2.9960000", up to 7 decimals) to token
+ * units, exactly (no float rounding). Throws on anything else: a balance that
+ * cannot be read must not show as some other amount.
+ */
+export function balanceUnits(text: string): bigint {
+  const match = /^(\d+)(?:\.(\d{1,7}))?$/.exec(text)
+  if (!match) throw new Error(`not a 7-decimal balance: "${text}"`)
+  return BigInt(match[1]) * USDC_UNIT + BigInt((match[2] ?? '').padEnd(7, '0'))
 }
 
 export function shortAddress(address: string): string {

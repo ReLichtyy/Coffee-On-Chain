@@ -6,7 +6,7 @@ import type { Goal } from '../api/goals'
 import { accountUrl, contractUrl, txUrl } from '../config'
 import { useI18n } from '../i18n'
 import type { Phase, PhaseListener } from '../lib/contract'
-import { ago, clockTime, dateTime, parseUsdc, shortAddress, usdc } from '../lib/format'
+import { ago, clockTime, dateTime, money, parseUsdc, shortAddress } from '../lib/format'
 import {
   afterTrustlessFee,
   completeGoal,
@@ -193,12 +193,18 @@ export function GoalSection({ handle, owner }: { handle: string; owner: string }
   const isOwner = wallet?.address === owner
   const quiet = tx.retry === null && tx.error === null && done === null
 
-  // Visitors see the section only when there is a goal to show; a failed load
-  // is already logged by `read`, and only the owner gets the retry button.
-  if (!isOwner && quiet && (load.state === 'none' || load.state === 'unavailable' || load.state === 'error')) return null
+  // Visitors see the section only once there is a goal to show (nothing while
+  // it loads, so a page without a goal never flashes one); a failed load is
+  // already logged by `read`, and only the owner gets the retry button.
+  if (!isOwner && quiet && load.state !== 'ok') return null
 
   let body: ReactNode
-  if (load.state === 'loading') body = <p className="muted">{t.goal.loading}</p>
+  if (load.state === 'loading')
+    body = (
+      <div className="skel goal-skel" role="status">
+        <span className="sr-only">{t.goal.loading}</span>
+      </div>
+    )
   else if (load.state === 'unavailable') body = <p className="muted">{t.goal.unavailable}</p>
   else if (load.state === 'error')
     body = (
@@ -288,7 +294,7 @@ function GoalDetails({ goal, handle, now }: { goal: Goal; handle: string; now: n
   else if (goal.status === 'released')
     note = (
       <p className="success">
-        {t.goal.released(handle, usdc(afterTrustlessFee(goal.raised)))}{' '}
+        {t.goal.released(handle, money(afterTrustlessFee(goal.raised), lang))}{' '}
         {goal.releaseTxHash && (
           <a href={txUrl(goal.releaseTxHash)} target="_blank" rel="noreferrer">
             {t.goal.viewRelease}
@@ -318,7 +324,7 @@ function GoalDetails({ goal, handle, now }: { goal: Goal; handle: string; now: n
 
       <div className="goal-progress">
         <div className="goal-numbers">
-          <strong id={labelId}>{t.goal.progress(usdc(goal.raised), usdc(goal.target))}</strong>
+          <strong id={labelId}>{t.goal.progress(money(goal.raised, lang), money(goal.target, lang))}</strong>
           <span className="muted">{t.goal.supporters(goal.contributors)}</span>
         </div>
         <div
@@ -328,7 +334,7 @@ function GoalDetails({ goal, handle, now }: { goal: Goal; handle: string; now: n
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.floor(pct)}
-          aria-valuetext={t.goal.progress(usdc(goal.raised), usdc(goal.target))}
+          aria-valuetext={t.goal.progress(money(goal.raised, lang), money(goal.target, lang))}
         >
           <div className="goal-bar-fill" style={{ width: `${pct}%` }} />
         </div>
@@ -359,7 +365,7 @@ function GoalDetails({ goal, handle, now }: { goal: Goal; handle: string; now: n
         </p>
       )}
       {goal.status === 'active' && (
-        <p className="fine">{t.goal.fee(handle, usdc(afterTrustlessFee(goal.target)), usdc(goal.target))}</p>
+        <p className="fine">{t.goal.fee(handle, money(afterTrustlessFee(goal.target), lang), money(goal.target, lang))}</p>
       )}
 
       <h4 className="goal-subtitle">{t.goal.contributions}</h4>
@@ -373,7 +379,7 @@ function GoalDetails({ goal, handle, now }: { goal: Goal; handle: string; now: n
                 <a className="mono" href={accountUrl(c.contributor)} target="_blank" rel="noreferrer">
                   {shortAddress(c.contributor)}
                 </a>
-                <strong>{usdc(c.amount)} USDC</strong>
+                <strong>{money(c.amount, lang)} USDC</strong>
                 <span className="muted">{ago(c.at, lang) ?? t.goal.justNow}</span>
                 <a href={txUrl(c.txHash)} target="_blank" rel="noreferrer">
                   {t.goal.viewTx}
@@ -619,9 +625,9 @@ function CavosNotice() {
 // ------------------------------------------------------------------ actions
 
 function Contribute({ goal, actions }: { goal: Goal; actions: GoalActions }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { wallet } = useWallet()
-  const { account, refresh } = useAccount()
+  const { account, loadFailed, refresh } = useAccount()
   const formId = useId()
   const label = usePhaseLabel()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -632,7 +638,7 @@ function Contribute({ goal, actions }: { goal: Goal; actions: GoalActions }) {
   const remaining = goalRemaining(goal)
   const amount = parseUsdc(text)
   const valid = amount !== null && amount >= GOAL_CONTRIBUTION_MIN && amount <= remaining
-  const needUsdc = valid ? Number(usdc(amount)) : 0
+  const needUsdc = valid ? amount : 0n
   const ready = !!wallet && wallet.kind !== 'cavos' && !!account?.exists && account.hasUsdc && account.usdc >= needUsdc
 
   // A confirmed contribution (from this form or "send it again") changed the wallet's balance.
@@ -677,21 +683,21 @@ function Contribute({ goal, actions }: { goal: Goal; actions: GoalActions }) {
           aria-describedby={`${formId}-help ${formId}-problem`}
         />
         <small className="muted" id={`${formId}-help`}>
-          {t.goal.amountHelp(usdc(remaining))}
+          {t.goal.amountHelp(money(remaining, lang))}
         </small>
       </label>
       <p id={`${formId}-problem`} className={problem ? 'error' : 'sr-only'} role={problem ? 'alert' : undefined}>
-        {problem === 'amount' ? t.goalProblems.amount : problem === 'amountOver' ? t.goalProblems.amountOver(usdc(remaining)) : ''}
+        {problem === 'amount' ? t.goalProblems.amount : problem === 'amountOver' ? t.goalProblems.amountOver(money(remaining, lang)) : ''}
       </p>
-      {valid && <p className="fine">{t.goal.refundNote(usdc(afterTrustlessFee(amount)))}</p>}
+      {valid && <p className="fine">{t.goal.refundNote(money(afterTrustlessFee(amount), lang))}</p>}
 
       {wallet?.kind === 'cavos' ? (
         <CavosNotice />
       ) : !ready ? (
-        <AccountSetup account={account} refresh={refresh} needUsdc={needUsdc} extensionOnly />
+        <AccountSetup account={account} refresh={refresh} loadFailed={loadFailed} needUsdc={needUsdc} extensionOnly />
       ) : (
         <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={locked}>
-          {label(phase, valid ? t.goal.contributeAmount(usdc(amount)) : t.goal.contribute)}
+          {label(phase, valid ? t.goal.contributeAmount(money(amount, lang)) : t.goal.contribute)}
         </button>
       )}
     </form>

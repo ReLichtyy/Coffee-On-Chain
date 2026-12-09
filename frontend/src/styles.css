@@ -38,6 +38,8 @@
   --mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', monospace;
 
   --max: 1200px;
+  /* Height of the sticky nav bar; whatever sticks below it starts here. */
+  --nav-h: 64px;
   --gutter: clamp(20px, 4vw, 40px);
   --radius: 16px;
   --tear: 14px;
@@ -248,6 +250,29 @@ textarea {
 .nav-logo {
   text-decoration: none;
   flex: none;
+}
+/* Logo plus the network pill: test money, said where everyone looks first. */
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+/* Two classes: wins over .chip, declared further down. */
+.nav-brand .nav-net {
+  height: 24px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--roast-dark);
+  background: var(--caramel-soft);
+  border-color: transparent;
+}
+/* Under 375px the logo, the pill and "Menu" do not fit in one row: the footer note still says it. */
+@media (max-width: 374px) {
+  .nav-brand .nav-net {
+    display: none;
+  }
 }
 .logo {
   display: inline-flex;
@@ -1315,6 +1340,11 @@ h3 {
   height: 14px;
   color: var(--leaf-accent);
 }
+.tipw-net {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
 
 /* Customisation bar (components/TipToolbar.tsx). */
 .toolbar {
@@ -2100,7 +2130,7 @@ h3 {
   border-bottom-color: var(--hair);
 }
 .nav-bar {
-  height: 64px;
+  height: var(--nav-h);
 }
 .nav-links a {
   font-size: 14px;
@@ -2682,6 +2712,19 @@ h3 {
 .aside .tipw {
   width: 100%;
 }
+/* Two columns: the tip box stays in view while the wall scrolls, but only
+   while the whole column fits under the nav (CreatorPage measures it and adds
+   .is-sticky); a taller column scrolls with the page so its lower cards stay
+   reachable. While a receipt shows, the column scrolls too, so the receipt is
+   where scrollIntoView puts it. */
+@media (min-width: 901px) {
+  .aside {
+    top: calc(var(--nav-h) + 16px);
+  }
+  .aside.is-sticky:not(:has(.pass-in)) {
+    position: sticky;
+  }
+}
 
 /* Wall */
 .wallc {
@@ -2782,6 +2825,58 @@ h3 {
 .wall-empty svg {
   width: 28px;
   height: 28px;
+}
+/* After a tip: the wall reads the index again in the background. */
+.wall-sync {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.wall-sync .spin {
+  width: 12px;
+  height: 12px;
+}
+.wall-late {
+  margin-bottom: 14px;
+}
+/* Placeholder rows while the first page loads. */
+.skel-line {
+  display: block;
+  height: 12px;
+  width: 80%;
+  margin: 6px 0 10px;
+  border-radius: 6px;
+  background: var(--paper-2);
+}
+.skel-line.is-short {
+  width: 40%;
+}
+.wall-skel {
+  animation: skel-pulse 1.4s ease-in-out infinite;
+}
+@keyframes skel-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.wall-error,
+.wall-more {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+.wall-error p,
+.wall-more p {
+  margin: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wall-skel {
+    animation: none;
+  }
 }
 
 /* Goal (GoalSection): the section is the card. */
@@ -3026,6 +3121,25 @@ h3 {
 .done-wrap .notice {
   width: 100%;
 }
+/* Wraps the receipt: focus target (tabindex -1) and its entrance, once per tip. */
+.pass-in {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  border-radius: 18px;
+  animation: pass-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes pass-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pass-in {
+    animation: none;
+  }
+}
 
 /* The receipt pass: amount on top, detachable stub with the transaction. */
 .pass {
@@ -3235,6 +3349,21 @@ h3 {
   gap: 8px;
   font-size: 13.5px;
   color: var(--text-2);
+}
+/* Under the browser wallet button: install link and the network to use. */
+.connect-hints {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.connect-hints p {
+  margin: 0;
+}
+.connect-hints a {
+  color: var(--accent-ink);
 }
 .connect .btn {
   min-height: 50px;
@@ -3546,6 +3675,24 @@ h3 {
   }
   to {
     transform: translateX(270%);
+  }
+}
+/* Fixed-height placeholder while a section loads, so the page does not jump
+   (pulses with skel-pulse, defined with the wall's placeholder rows). */
+.skel {
+  border-radius: 14px;
+  background: var(--surface-2);
+  animation: skel-pulse 1.4s ease-in-out infinite;
+}
+.goal-skel {
+  height: 240px;
+}
+.supporter-skel {
+  height: 160px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
   }
 }
 .addr-box {
