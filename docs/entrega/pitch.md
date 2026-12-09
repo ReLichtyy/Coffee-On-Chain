@@ -1,6 +1,6 @@
 # Guion del pitch: CoffeeOnChain
 
-El hackathon pide un pitch con **problema, solución y por qué este equipo es el indicado** ([hackathon.md](../hackathon.md)). No fija la duración: este guion dura unos **4 minutos** (cabe entre 3 y 5). Cada bloque tiene la slide sugerida y el texto para decir. Lo marcado como **TODO** lo completa el equipo.
+El hackathon pide un pitch con **problema, solución y por qué este equipo es el indicado** ([hackathon.md](../hackathon.md)). No fija la duración: este guion dura unos **4 minutos** (cabe entre 3 y 5). Cada bloque tiene la slide y el texto para decir. Las slides están en [CoffeeOnChain: pitch](https://claude.ai/artifact/3fao4Yz9vCDeuri81UJQos), con este texto en las notas del orador.
 
 Tono: cercano, en español neutro (el voseo está bien). Sin tecnicismos hasta la parte de los tracks.
 
@@ -66,9 +66,13 @@ Si hay tiempo para demo en vivo, seguir las escenas 3 y 4 del [guion del video](
 
 ## 8. Por qué este equipo (3:45 a 4:00)
 
-**Slide:** fotos y roles del equipo. TODO (equipo): nombres, roles y experiencia relevante.
+**Slide:** nombres y roles del equipo.
 
-> TODO (equipo): dos o tres frases. Ideas: somos de Costa Rica y vivimos el problema de la tarjeta internacional; en una semana entregamos contrato, backend y frontend en testnet con los tres tracks; [experiencia previa del equipo].
+- **Frederic Jasmin:** contrato Soroban de propinas, primera versión de la web y la marca (logo).
+- **Rihito:** backend en Rust (indexador y API), despliegue en Fly.io y Vercel, e integración de Cavos, ACTA y Trustless Work.
+- **Elías** ([@Relict17-NotABot](https://github.com/Relict17-NotABot)): frontend, reestructuración del código y QA.
+
+> Somos de Costa Rica y vivimos el problema de la tarjeta internacional: mucha gente acá no puede pagar ni cobrar con las plataformas de propinas. En una semana entregamos contrato, backend y frontend en Stellar testnet, con Cavos, ACTA y Trustless Work funcionando en producción. Frederic hizo el contrato Soroban, la primera versión de la web y la marca; Rihito, el backend en Rust, el despliegue y la integración de los tres tracks; Elías, el frontend, la reestructuración y el QA.
 >
 > CoffeeOnChain: invitale un cafecito. On-chain. Gracias.
 
