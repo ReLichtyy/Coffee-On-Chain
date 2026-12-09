@@ -1,7 +1,7 @@
-import { contractUrl, GITHUB_URL } from '../config'
-import { useI18n } from '../i18n'
-import { linkProps } from '../lib/router'
-import { Logo } from './Logo'
+import { contractUrl, GITHUB_URL } from '../../config'
+import { useI18n } from '../../i18n'
+import { linkProps } from '../../lib/router'
+import { Logo } from '../Logo'
 import { NAV_LINKS } from './Nav'
 
 export function Footer() {
