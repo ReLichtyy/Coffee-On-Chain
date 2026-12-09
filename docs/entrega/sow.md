@@ -9,7 +9,7 @@ Lo marcado como **TODO** solo lo sabe el equipo. Lo marcado como **propuesta** e
 | Campo | Valor |
 |---|---|
 | Project Name | CoffeeOnChain |
-| Builder / Team Name | TODO (equipo): nombre del equipo. Integrantes: Rihito, Frederic Jasmin y Elías (TODO: roles y si falta alguien) |
+| Builder / Team Name | TODO (equipo): nombre del equipo. Integrantes: Rihito (TODO: rol), Frederic Jasmin (TODO: rol) y Elías (frontend, reestructuración y QA; GitHub: Relict17-NotABot) |
 | Primary Contact (Name + Email) | TODO (equipo) |
 | Ambassador Chapter | TODO (equipo): el capítulo que da el referido. La web del hackathon dice que el referido lo da BAF (Blockchain Acceleration Foundation) y que la aplicación pasa por un capítulo local del programa de embajadores de Stellar, sin nombrarlo |
 | Ambassador Chapter Lead | TODO (equipo) |
