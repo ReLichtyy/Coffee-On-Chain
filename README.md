@@ -230,3 +230,4 @@ Equipo de Costa Rica para el Pura Vida Hackathon.
 |---|---|---|
 | **PENDIENTE: nombre completo** (Rihito) | Backend, deploy e integración de Cavos, Trustless Work y ACTA | [@ReLichtyy](https://github.com/ReLichtyy) |
 | Frederic Jasmin | Contrato Soroban, primera versión de la web y logo | [@fredericjasmin](https://github.com/fredericjasmin) |
+| Elías | **PENDIENTE: rol** | **PENDIENTE** |
