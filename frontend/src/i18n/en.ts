@@ -33,6 +33,7 @@ export const en = {
     titleB: 'on-chain.',
     lead: 'Receive coffees in USDC with a page that looks like you.',
     seeReal: 'or see a real one:',
+    openDemoPage: (h: string) => `Open @${h}’s page`,
   },
   demo: {
     role: 'Illustrator',
@@ -127,7 +128,8 @@ export const en = {
     direct: 'Straight to their wallet',
     receipt: 'Verifiable receipt',
     testnet: 'Testnet: test USDC, no real value.',
-    demoTried: 'This is a demo: no money moves. On a real page this signs the payment.',
+    backToBox: 'Back',
+    demoTried: 'Preview without a connected creator. Create your page to test real payments on testnet.',
     customize: {
       label: 'Customize your box',
       color: 'Color',
@@ -153,6 +155,7 @@ export const en = {
     lead: 'Your username and the price of your coffee are recorded in the contract. Tips go straight to the wallet you create it with.',
     preview: 'This is how it will look, your way',
     previewLater: 'Name, photo and bio come later',
+    previewPayNote: 'This is a preview. Create your page to receive coffees on testnet.',
     stepsLabel: 'Steps to create your page',
     stepState: { done: 'done', now: 'in progress', todo: 'to do' },
     stepWallet: 'Your wallet',
@@ -267,6 +270,7 @@ export const en = {
     own: 'This is your page. Share the link to receive coffees.',
     boxTitle: 'Your tip box',
     boxLead: 'Pick a color, a banner and whether to show the wall: the Markdown embed for your README updates live below.',
+    boxPreviewPayNote: 'This is a preview of your box. Visitors to your page sign the payment here on testnet.',
     embed: {
       title: 'Card for your README',
       lead: 'Paste this live card into GitHub or any Markdown page. It shows real on-chain totals and links straight here.',

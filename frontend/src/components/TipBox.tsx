@@ -31,10 +31,13 @@ export interface TipBoxProps {
   /** Formats the total for n coffees, without the currency (e.g. "9.00"). */
   amountLabel: (coffees: number) => string
   /**
-   * Demo mode: nothing is paid. The pay button only says so. Every input
-   * keeps local state unless the parent controls it.
+   * Demo mode: nothing is paid. The pay button only shows `demoNote` (or the
+   * default demo message). Every input keeps local state unless the parent
+   * controls it.
    */
   demo?: boolean
+  /** Custom note shown when clicking pay in demo mode (e.g. create/owner preview). */
+  demoNote?: string
 
   /* Controlled state. When a value is left out the box keeps its own. */
   coffees?: number
@@ -87,6 +90,7 @@ export function TipBox({
   look = DEFAULT_LOOK,
   amountLabel,
   demo = false,
+  demoNote,
   coffees: coffeesProp,
   onCoffeesChange,
   message: messageProp,
@@ -200,7 +204,7 @@ export function TipBox({
 
         {demo && (
           <p className="tipw-note" aria-live="polite">
-            {demoTried ? t.tipbox.demoTried : ''}
+            {demoTried ? (demoNote ?? t.tipbox.demoTried) : ''}
           </p>
         )}
         {children}

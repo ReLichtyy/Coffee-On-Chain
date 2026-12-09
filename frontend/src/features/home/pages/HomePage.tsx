@@ -3,7 +3,6 @@ import { Backdrop } from '../../../components/Backdrop'
 import { Icon, type IconName } from '../../../components/Icon'
 import { LogoMark } from '../../../components/Logo'
 import { Reveal } from '../../../components/Reveal'
-import { TipStage } from '../../../components/TipStage'
 import { useI18n } from '../../../i18n'
 import { money, toUnits } from '../../../lib/format'
 import { linkProps } from '../../../lib/router'
@@ -11,6 +10,7 @@ import { pageAddress } from '../../../lib/tipLook'
 import { Accent } from '../components/Accent'
 import { ClaimForm } from '../components/ClaimForm'
 import { FooterParallax } from '../components/FooterParallax'
+import { HeroTipStage } from '../components/HeroTipStage'
 import { StepCard } from '../components/StepCard'
 import { TrackCard } from '../components/TrackCard'
 import { DEMO } from '../demo'
@@ -43,17 +43,7 @@ export function HomePage() {
           )}
         </Reveal>
         <Reveal className="hero-vis" delay={2}>
-          <TipStage
-            readme
-            name={DEMO.name}
-            handle={DEMO.handle}
-            subtitle={t.demo.role}
-            price={DEMO.price}
-            wall={[
-              { message: t.demo.peek[0], amount: money(price, lang) },
-              { message: t.demo.peek[1], amount: money(price * 5n, lang) },
-            ]}
-          />
+          <HeroTipStage />
         </Reveal>
       </section>
 

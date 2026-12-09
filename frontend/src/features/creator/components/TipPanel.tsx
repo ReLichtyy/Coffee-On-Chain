@@ -6,6 +6,14 @@ import { errorKey } from '../../../lib/contract'
 import type { Creator, ErrorKey, Phase, Support } from '../../../lib/contract'
 import { money } from '../../../lib/format'
 import { DEFAULT_LOOK, parseInitialCoffees } from '../../../lib/tipLook'
+import type { TipLook } from '../../../lib/tipLook'
+import {
+  clearLoadedHeroSetup,
+  clearPendingHeroSetup,
+  peekPendingHeroSetup,
+  savePendingHeroSetup,
+} from '../../../lib/heroSetup'
+import { linkProps } from '../../../lib/router'
 import { tipCreator } from '../../../services/tips'
 import type { SentTip } from '../../../services/tips'
 import { useWallet } from '../../../wallet/useWallet'
@@ -13,7 +21,7 @@ import { useI18n } from '../../../i18n'
 import { AccountSetup, useAccount } from '../../../components/AccountSetup'
 import { Icon } from '../../../components/Icon'
 import { TipBox } from '../../../components/TipBox'
-import type { PayMethod } from '../../../components/TipBox'
+import type { PayMethod, WallPeekRow } from '../../../components/TipBox'
 import { TipPass } from './TipPass'
 import type { PassData } from './TipPass'
 
@@ -34,6 +42,12 @@ export function TipPanel({
   subtitle,
   avatar,
   onSent,
+  look = DEFAULT_LOOK,
+  wall,
+  initialCoffees,
+  deferSetup = false,
+  startSetup = false,
+  afterReceipt,
 }: {
   owner: string
   creator: Creator
@@ -41,23 +55,55 @@ export function TipPanel({
   subtitle: string
   avatar: ReactNode
   onSent: (sent: TipSent) => void
+  look?: TipLook
+  wall?: WallPeekRow[]
+  initialCoffees?: number
+  /** Keep the pay button visible until clicked when the wallet isn't ready yet (used on the home hero). */
+  deferSetup?: boolean
+  /** Open the deferred setup right away on mount (e.g. visitor clicked pay while the creator loaded). */
+  startSetup?: boolean
+  /** Extra content under the receipt pass (e.g. link to the creator's full page from the home hero). */
+  afterReceipt?: ReactNode
 }) {
   const { t, lang } = useI18n()
   const { wallet, cavos } = useWallet()
   const address = wallet?.address ?? null
+  const isOwner = !!wallet && wallet.address === owner
   const { account, loadFailed, refresh } = useAccount()
-  const [coffees, setCoffees] = useState(() => parseInitialCoffees(window.location.search))
+  const [coffees, setCoffees] = useState(() => initialCoffees ?? parseInitialCoffees(window.location.search))
   useEffect(() => {
+    if (initialCoffees !== undefined) return
     const onPop = () => setCoffees(parseInitialCoffees(window.location.search))
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [])
+  }, [initialCoffees])
   const [message, setMessage] = useState('')
   const [method, setMethod] = useState<PayMethod>('social')
   const [phase, setPhase] = useState<Phase | null>(null)
   const [error, setError] = useState<ErrorKey | null>(null)
+  const [selfTipAddress, setSelfTipAddress] = useState<string | null>(null)
+  const [setupOpen, setSetupOpen] = useState(() => deferSetup && (startSetup || peekPendingHeroSetup(creator.handle)))
   const [done, setDone] = useState<{ support?: Support; pass: PassData } | null>(null)
   const passRef = useRef<HTMLDivElement>(null)
+  const unloading = useRef(false)
+  const selfTipTried = isOwner && selfTipAddress === address
+
+  // Keep a deferred setup open across a full-page redirect (Cavos Google OAuth),
+  // but clear it on plain SPA navigation so revisiting starts compact again.
+  useEffect(() => {
+    if (!deferSetup) return
+    const onPageHide = () => {
+      unloading.current = true
+    }
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      window.removeEventListener('pagehide', onPageHide)
+      if (!unloading.current) {
+        clearLoadedHeroSetup()
+        clearPendingHeroSetup()
+      }
+    }
+  }, [deferSetup])
 
   // The receipt can land below the fold: bring it into view and move focus
   // to it, so keyboard and screen reader users land on it too.
@@ -70,16 +116,27 @@ export function TipPanel({
   }, [done])
 
   const amount = creator.price * BigInt(coffees)
-  const ready = !!address && !!account?.exists && account.hasUsdc && account.usdc >= amount
+  const ready = !!address && !isOwner && !!account?.exists && account.hasUsdc && account.usdc >= amount
   // Email or Google is only offered when Cavos is configured; the switch only
   // matters before connecting (after that the connected wallet pays).
   const payMethod: PayMethod = cavos ? method : 'wallet'
+  const showSetup = !isOwner && !ready && (!deferSetup || setupOpen)
+
+  useEffect(() => {
+    if (!deferSetup) return
+    if (setupOpen && !ready && !isOwner) {
+      savePendingHeroSetup(creator.handle)
+    } else {
+      clearPendingHeroSetup()
+      if (ready) clearLoadedHeroSetup()
+    }
+  }, [deferSetup, setupOpen, ready, isOwner, creator.handle])
 
   async function tip() {
-    if (!wallet) return
+    if (!wallet || isOwner) return
     setError(null)
     setDone(null)
-    const sent = { coffees, amount, message: message.trim() }
+    const sent = { coffees, amount, message: look.showMessage ? message.trim() : '' }
     let result: SentTip
     try {
       result = await tipCreator(wallet, creator, amount, sent.message, setPhase)
@@ -109,6 +166,18 @@ export function TipPanel({
     refresh().catch((err: unknown) => console.error('[creator] refreshing the wallet after a tip failed', err))
   }
 
+  function handlePay() {
+    if (isOwner) {
+      setSelfTipAddress(address)
+      return
+    }
+    if (!ready) {
+      if (deferSetup) setSetupOpen(true)
+      return
+    }
+    void tip()
+  }
+
   const payLabel = phase ? (
     <span className="pay-busy">
       <span className="spin" aria-hidden="true" />
@@ -129,7 +198,8 @@ export function TipPanel({
         handle={creator.handle}
         subtitle={subtitle}
         avatar={avatar}
-        look={DEFAULT_LOOK}
+        look={look}
+        wall={wall}
         amountLabel={(n) => money(creator.price * BigInt(n), lang)}
         coffees={coffees}
         onCoffeesChange={setCoffees}
@@ -139,17 +209,33 @@ export function TipPanel({
         showMethod={!wallet && !!cavos}
         method={payMethod}
         onMethodChange={setMethod}
-        onPay={() => void tip()}
+        onPay={handlePay}
         payLabel={payLabel}
         busy={!!phase}
         action={
-          ready ? undefined : (
+          showSetup ? (
             <div className="tipw-setup">
               <AccountSetup account={account} refresh={refresh} loadFailed={loadFailed} needUsdc={amount} extensionOnly={payMethod === 'wallet'} />
+              {deferSetup && (
+                <button type="button" className="link tipw-setup-back" onClick={() => setSetupOpen(false)}>
+                  {t.tipbox.backToBox}
+                </button>
+              )}
             </div>
-          )
+          ) : undefined
         }
       >
+        {selfTipTried && isOwner && (
+          <div className="notice is-info" role="status">
+            <Icon name="info" />
+            <span>
+              {t.errors.SelfTip}{' '}
+              <a className="link" {...linkProps(`/${creator.handle}`)}>
+                {t.hero.openDemoPage(creator.handle)}
+              </a>
+            </span>
+          </div>
+        )}
         {phase && !done && (
           <ol className="pay-steps" aria-label={t.creator.stepsLabel}>
             {steps.map((s, i) => (
@@ -207,6 +293,7 @@ export function TipPanel({
             <div key={done.pass.hash ?? done.pass.at.getTime()} ref={passRef} className="pass-in" tabIndex={-1}>
               <TipPass pass={done.pass} />
             </div>
+            {afterReceipt}
           </>
         )}
       </div>

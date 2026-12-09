@@ -4,7 +4,7 @@ App web de CoffeeOnChain: Vite + React + TypeScript ([0006](../docs/decisiones/0
 
 | Ruta | Qué es |
 |---|---|
-| `/` | Landing con demo interactiva (simulada, lo dice en pantalla) |
+| `/` | Landing con caja interactiva en testnet (propinas reales al creador de prueba) |
 | `/create` | Conectar wallet, activar cuenta, agregar USDC y registrar el usuario (`?handle=` lo precarga) |
 | `/:handle` | Página del creador: estadísticas, propina real en USDC y muro, leídos del backend |
 | `/auth/callback` | Vuelta del login con Google de Cavos; devuelve a la página donde empezó (no es un usuario) |

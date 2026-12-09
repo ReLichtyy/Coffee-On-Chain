@@ -26,6 +26,7 @@ export function TipStage({
   readme = false,
   widget = false,
   flat = false,
+  demoNote,
   initialLook = DEFAULT_LOOK,
   look: controlledLook,
   onLookChange,
@@ -45,6 +46,7 @@ export function TipStage({
   /** Show the Widget tab (home demo only). */
   widget?: boolean
   flat?: boolean
+  demoNote?: string
   initialLook?: TipLook
   look?: TipLook
   onLookChange?: (look: TipLook) => void
@@ -63,6 +65,7 @@ export function TipStage({
       {where && <WhereBar handle={handle} embed={embed} widget={widget} />}
       <TipBox
         demo
+        demoNote={demoNote}
         name={name}
         handle={handle}
         subtitle={subtitle}
