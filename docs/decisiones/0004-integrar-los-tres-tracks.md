@@ -18,12 +18,12 @@ Integramos los tres, cada uno resolviendo un problema que el producto ya tenía:
 | **ACTA** | Las recompensas necesitaban un "token de acceso" propio | Credencial verificable de supporter al juntar X cafecitos; desbloquea el contenido exclusivo |
 | **Trustless Work** | Una meta pide confianza en que el creador cumple | Los aportes a la meta quedan en escrow hasta que se aprueba el hito ([0005](0005-metas-en-escrow-propinas-directas.md)) |
 
-Orden de construcción: núcleo + Cavos, después ACTA, después Trustless Work. Si algo se traba, se recorta desde el final; el núcleo nunca. Detalle en [alcance-mvp.md](../alcance-mvp.md).
+Orden de construcción: núcleo + Cavos, después ACTA, después Trustless Work. Si algo se traba, se recorta desde el final; el núcleo nunca.
 
 ## Qué cuesta
 
 - Tres SDKs externos en cinco días. Antes de usar cada uno hay que leer su documentación actual, no usarlo de memoria.
-- Riesgo abierto: no está confirmado que la wallet de Cavos firme el XDR que devuelven ACTA y Trustless Work. Si no puede, esas acciones van con Freighter. Seguimiento en el [plan de entrega](../plan-entrega-2026-12.md).
+- Riesgo abierto: no está confirmado que la wallet de Cavos firme el XDR que devuelven ACTA y Trustless Work. Si no puede, esas acciones van con Freighter. Cerrado con la entrega: esas acciones van con Freighter, verificado de punta a punta en producción.
 
 ## Qué no hacemos
 

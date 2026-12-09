@@ -8,17 +8,15 @@ CoffeeOnChain: propinas ("invitale un cafecito") a creadores, pagadas en USDC so
 
 - Idea completa, features, privacidad, negocio y roadmap: [docs/idea.md](docs/idea.md)
 - Reglas y fechas del hackathon: [docs/hackathon.md](docs/hackathon.md)
-- Alcance del MVP para la entrega: [docs/alcance-mvp.md](docs/alcance-mvp.md)
 - Cómo encajan las piezas (contrato, frontend, tracks): [docs/arquitectura.md](docs/arquitectura.md)
 - Decisiones tomadas, una por archivo: [docs/decisiones/](docs/decisiones/README.md)
-- Orden de construcción y checklist de entrega: [docs/plan-entrega-2026-12.md](docs/plan-entrega-2026-12.md)
 
 ## Contexto clave
 
 - Lo construye un equipo para el **Pura Vida Hackathon** (Oppia Labs + BAF + Stellar). Entrega: **martes 8 de diciembre de 2026, 11:59 p. m.**
 - Requisito del hackathon: el producto tiene que estar **construido en Stellar** y resolver un problema real.
-- Integramos los 3 tracks con premio extra: **Cavos** (cómo se paga), **ACTA** (credencial de supporter que desbloquea recompensas) y **Trustless Work** (metas en escrow). Qué hace cada uno y en qué orden se construye: `docs/alcance-mvp.md`. Antes de usar sus SDK, leé su documentación actual (links en `docs/hackathon.md`); no los uses de memoria.
-- Hay poco tiempo: priorizá que la demo funcione de punta a punta en **testnet** antes que agregar features. Lo que no está en `docs/alcance-mvp.md` no se hace sin que el equipo lo pida.
+- Integramos los 3 tracks con premio extra: **Cavos** (cómo se paga), **ACTA** (credencial de supporter que desbloquea recompensas) y **Trustless Work** (metas en escrow). Antes de usar sus SDK, leé su documentación actual (links en `docs/hackathon.md`); no los uses de memoria.
+- Priorizá que todo siga funcionando de punta a punta en **testnet** antes que agregar features. Lo que el equipo no pidió, no se hace.
 
 ## Estructura del repo
 
@@ -29,7 +27,7 @@ backend/     Backend Rust (axum + SQLite): indexa eventos del contrato, API de l
 widget/      widget.js incrustable de una línea (fase 2, después del MVP)
 packages/    Código generado: bindings TS del contrato (stellar contract bindings typescript)
 scripts/     Scripts de deploy, inicialización y utilidades de testnet
-docs/        Idea, hackathon, alcance, arquitectura, decisiones y plan de entrega
+docs/        Idea, hackathon, arquitectura, decisiones y marca
 ```
 
 Cada carpeta tiene su propio `README.md` con lo que va adentro. Si creás algo nuevo, va en la carpeta que corresponde; no inventes carpetas de primer nivel sin avisar.

@@ -9,8 +9,8 @@ Proyecto para el [Pura Vida Hackathon](https://hackathon.oppialabs.com/) (Oppia 
 | Entregable | Link |
 |---|---|
 | Video del pitch y la demo | https://youtu.be/psYQC-0xCxI |
-| Pitch | [docs/entrega/pitch.html](docs/entrega/pitch.html) |
-| Scope of Work (Instawards) | [docs/entrega/sow.docx](docs/entrega/sow.docx) |
+| Pitch | [pitch.html](pitch.html) |
+| Scope of Work (Instawards) | [sow.docx](sow.docx) |
 | App en vivo (testnet) | https://coffee-on-chain.vercel.app |
 | Equipo | [abajo](#equipo) |
 
@@ -194,8 +194,8 @@ Cómo desplegarlo y regenerar los bindings: [contracts/README.md](contracts/READ
 
 ## Entregables del hackathon
 
-- [Scope of Work de Instawards, listo para entregar](docs/entrega/sow.docx)
-- [Presentación del pitch](docs/entrega/pitch.html)
+- [Scope of Work de Instawards, listo para entregar](sow.docx)
+- [Presentación del pitch](pitch.html)
 
 ## Estructura
 
@@ -207,17 +207,14 @@ Cómo desplegarlo y regenerar los bindings: [contracts/README.md](contracts/READ
 | [packages/](packages/) | Bindings TypeScript generados del contrato |
 | [widget/](widget/) | Widget incrustable de una línea (después del MVP) |
 | [scripts/](scripts/) | Deploy y utilidades de testnet |
-| [docs/](docs/) | Idea, hackathon, alcance, arquitectura, decisiones, plan y entregables |
+| [docs/](docs/) | Idea, hackathon, arquitectura, decisiones y marca |
 
 ## Documentación
 
 - [La idea completa](docs/idea.md)
 - [Reglas y fechas del hackathon](docs/hackathon.md)
-- [Alcance del MVP](docs/alcance-mvp.md)
 - [Arquitectura](docs/arquitectura.md)
 - [Decisiones](docs/decisiones/README.md)
-- [Plan de entrega y checklist](docs/plan-entrega-2026-12.md)
-- [Entregables: SOW y pitch](docs/entrega/)
 - [Cómo trabajamos](CONTRIBUTING.md)
 - [Guía para agentes de IA](AGENTS.md)
 

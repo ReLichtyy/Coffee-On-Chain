@@ -6,7 +6,7 @@
 
 ## Contexto
 
-[0003](0003-que-es-publico-y-que-no.md) dice que nombre, foto y bio van off-chain, y `alcance-mvp.md` dejaba pendiente dónde guardarlos. El backend de [0007](0007-backend-monolito-rust.md) ya tiene SQLite y la tabla de creadores (handle y wallet dueña, indexados del evento `register`). Faltaba cómo probar, sin cuentas ni contraseñas, que quien edita un perfil es el dueño del handle.
+[0003](0003-que-es-publico-y-que-no.md) dice que nombre, foto y bio van off-chain, y el alcance del MVP dejaba pendiente dónde guardarlos. El backend de [0007](0007-backend-monolito-rust.md) ya tiene SQLite y la tabla de creadores (handle y wallet dueña, indexados del evento `register`). Faltaba cómo probar, sin cuentas ni contraseñas, que quien edita un perfil es el dueño del handle.
 
 ## Decisión
 

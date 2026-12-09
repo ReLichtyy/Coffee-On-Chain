@@ -52,7 +52,7 @@ Recursos que pasaron los equipos de cada track:
 
 1. **Pitch:** problema, solución y por qué este equipo es el indicado.
 2. **Demo:** el producto funcionando.
-3. **Borrador del scope of work (SOW)** (obligatorio): el documento para aplicar a Instawards. Plantilla (hacer una copia): https://docs.google.com/document/d/1khVPKuIEKXWP5UiH_zcu1XJrvcbSDw4TxEeyfi3QWqw. Recomiendan revisarlo con Stellar Raven.
+3. **Borrador del scope of work (SOW)** (obligatorio): el documento para aplicar a Instawards. Plantilla (hacer una copia): https://docs.google.com/document/d/1khVPKuIEKXWP5UiH_zcu1XJrvcbSDw4TxEeyfi3QWqw. Recomiendan revisarlo con Stellar Raven. Versión del equipo, llena: [sow.docx](../sow.docx) en la raíz del repo.
 
 ## Ayuda durante el hackathon
 
@@ -69,7 +69,3 @@ La web no dice nada sobre el repositorio (nombre, visibilidad, archivos). Lo dej
 - Instawards: https://stellar.gitbook.io/scf-handbook/scf-awards/instawards
 - Docs de Stellar: https://developers.stellar.org
 - Smart contracts (Soroban): https://developers.stellar.org/docs/build/smart-contracts/overview
-
-## Checklist de entrega
-
-Vive en [plan-entrega-2026-12.md](plan-entrega-2026-12.md), con responsable y estado por cada punto.
