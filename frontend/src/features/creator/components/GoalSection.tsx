@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import { ApiError } from '../api/client'
-import { fetchCurrentGoal, fetchGoal } from '../api/goals'
-import type { Goal } from '../api/goals'
-import { accountUrl, contractUrl, txUrl } from '../config'
-import { useI18n } from '../i18n'
-import type { Phase, PhaseListener } from '../lib/contract'
-import { ago, clockTime, dateTime, money, parseUsdc, shortAddress } from '../lib/format'
+import { ApiError } from '../../../api/client'
+import { fetchCurrentGoal, fetchGoal } from '../../../api/goals'
+import type { Goal } from '../../../api/goals'
+import { accountUrl, contractUrl, txUrl } from '../../../config'
+import { useI18n } from '../../../i18n'
+import type { Phase, PhaseListener } from '../../../lib/contract'
+import { ago, clockTime, dateTime, money, parseUsdc, shortAddress } from '../../../lib/format'
 import {
   afterTrustlessFee,
   completeGoal,
@@ -29,11 +29,11 @@ import {
   loadPendingGoalTx,
   resendGoalTx,
   storePendingGoalTx,
-} from '../services/goals'
-import type { GoalErrorKey, GoalTxKind, SignedGoalTx } from '../services/goals'
-import type { Wallet } from '../wallet'
-import { useWallet } from '../wallet/useWallet'
-import { AccountSetup, useAccount } from './AccountSetup'
+} from '../../../services/goals'
+import type { GoalErrorKey, GoalTxKind, SignedGoalTx } from '../../../services/goals'
+import type { Wallet } from '../../../wallet'
+import { useWallet } from '../../../wallet/useWallet'
+import { AccountSetup, useAccount } from '../../../components/AccountSetup'
 
 type GoalLoad =
   | { state: 'loading' }

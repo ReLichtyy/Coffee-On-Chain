@@ -1,11 +1,11 @@
 import { useId, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
-import type { CreatorWithProfile, Profile } from '../api/creators'
-import { useI18n } from '../i18n'
-import { AVATAR_URL_MAX, BIO_MAX, DISPLAY_NAME_MAX, profileErrorKey, updateProfile } from '../services/profile'
-import type { ProfileDraft, ProfileErrorKey, ProfilePhase } from '../services/profile'
-import { sep53Signer } from '../wallet'
-import type { Wallet } from '../wallet'
+import type { CreatorWithProfile, Profile } from '../../../api/creators'
+import { useI18n } from '../../../i18n'
+import { AVATAR_URL_MAX, BIO_MAX, DISPLAY_NAME_MAX, profileErrorKey, updateProfile } from '../../../services/profile'
+import type { ProfileDraft, ProfileErrorKey, ProfilePhase } from '../../../services/profile'
+import { sep53Signer } from '../../../wallet'
+import type { Wallet } from '../../../wallet'
 
 /**
  * "Edit profile" for the page's owner: a form for name, bio and photo URL,

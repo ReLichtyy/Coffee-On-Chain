@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import type { RewardsSummary } from '../api/creators'
-import type { Messages } from '../i18n/en'
-import { useI18n } from '../i18n'
+import type { RewardsSummary } from '../../../api/creators'
+import type { Messages } from '../../../i18n/en'
+import { useI18n } from '../../../i18n'
 import {
   charCount,
   EXCLUSIVE_TEXT_MAX,
@@ -13,10 +13,10 @@ import {
   THRESHOLD_MIN,
   updateRewards,
   wouldDeleteExclusive,
-} from '../services/supporter'
-import type { RewardsDraft, RewardsErrorKey, SignPhase } from '../services/supporter'
-import { sep53Signer } from '../wallet'
-import type { Wallet } from '../wallet'
+} from '../../../services/supporter'
+import type { RewardsDraft, RewardsErrorKey, SignPhase } from '../../../services/supporter'
+import { sep53Signer } from '../../../wallet'
+import type { Wallet } from '../../../wallet'
 
 /** The text of a rewards error: field problems name their limits. */
 function rewardsErrorText(t: Messages, key: RewardsErrorKey): string {
