@@ -267,14 +267,12 @@ export function Nav() {
           <a className="nav-logo" {...linkProps('/')} aria-label={t.nav.home}>
             <Logo />
           </a>
-          <span className="chip nav-net">{t.nav.testnet}</span>
         </div>
 
         {/* Invisible copy used to measure the bar's natural width */}
         <div className="nav-measure" ref={measureRef} aria-hidden="true">
           <span className="nav-brand">
             <Logo />
-            <span className="chip nav-net">{t.nav.testnet}</span>
           </span>
           <Items cta={cta} />
         </div>

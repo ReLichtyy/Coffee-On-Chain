@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n'
 import { linkProps } from '../../lib/router'
 import { Logo } from '../Logo'
 import { NAV_LINKS } from './Nav'
+import { TestnetNotice } from './TestnetNotice'
 
 export function Footer() {
   const { t } = useI18n()
@@ -43,7 +44,7 @@ export function Footer() {
           </li>
         </ul>
       </div>
-      <p className="foot-note">{t.footer.note}</p>
+      <TestnetNotice />
     </footer>
   )
 }

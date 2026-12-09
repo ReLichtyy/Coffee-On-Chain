@@ -28,7 +28,6 @@ export const es: Messages = {
     language: 'Idioma',
     home: 'CoffeeOnChain, inicio',
     main: 'Principal',
-    testnet: 'Testnet',
     skip: 'Saltar al contenido',
   },
   hero: {
@@ -120,7 +119,9 @@ export const es: Messages = {
     contract: 'Contrato en testnet',
     code: 'Código en GitHub',
     stellar: 'Construido en Stellar',
-    note: 'Versión de prueba en Stellar testnet: los USDC no tienen valor real.',
+    netBadge: 'Testnet',
+    netTitle: 'Estás en la red de prueba de Stellar',
+    note: 'Los USDC de esta versión no tienen valor real: probá enviar y recibir propinas sin miedo.',
   },
   tipbox: {
     label: (name) => `Caja de propina de ${name}`,

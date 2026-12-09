@@ -26,7 +26,6 @@ export const en = {
     language: 'Language',
     home: 'CoffeeOnChain, home',
     main: 'Main',
-    testnet: 'Testnet',
     skip: 'Skip to content',
   },
   hero: {
@@ -118,7 +117,9 @@ export const en = {
     contract: 'Contract on testnet',
     code: 'Code on GitHub',
     stellar: 'Built on Stellar',
-    note: 'Test version on Stellar testnet: the USDC has no real value.',
+    netBadge: 'Testnet',
+    netTitle: 'You’re on Stellar’s test network',
+    note: 'The USDC in this version has no real value: send and receive tips without worry.',
   },
   tipbox: {
     label: (name: string) => `Tip box of ${name}`,
