@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { Field } from '../../../components/ui/Field'
 import type { FormEvent, ReactNode } from 'react'
 import type { CreatorWithProfile, Profile } from '../../../api/creators'
 import { useI18n } from '../../../i18n'
@@ -95,52 +96,40 @@ export function ProfileEditor({
       <p className="form-lead">{t.profile.lead}</p>
       {body ?? (
         <form className="profile-form" aria-labelledby={titleId} onSubmit={save}>
-          <label className="field">
-            <span>{t.profile.displayName}</span>
-            <input
-              value={draft.displayName}
-              maxLength={DISPLAY_NAME_MAX}
-              onChange={set('displayName')}
-              disabled={busy}
-              autoComplete="name"
-              aria-describedby={`${formId}-name-help`}
-            />
-            <small className="muted" id={`${formId}-name-help`}>
-              {t.profile.displayNameHelp(handle)} {t.profile.counter(draft.displayName.length, DISPLAY_NAME_MAX)}
-            </small>
-          </label>
+          <Field
+            label={t.profile.displayName}
+            help={<>{t.profile.displayNameHelp(handle)} {t.profile.counter(draft.displayName.length, DISPLAY_NAME_MAX)}</>}
+          >
+            {(control) => (
+              <input
+                {...control}
+                value={draft.displayName}
+                maxLength={DISPLAY_NAME_MAX}
+                onChange={set('displayName')}
+                disabled={busy}
+                autoComplete="name"
+              />
+            )}
+          </Field>
 
-          <label className="field">
-            <span>{t.profile.bio}</span>
-            <textarea
-              value={draft.bio}
-              maxLength={BIO_MAX}
-              rows={4}
-              onChange={set('bio')}
-              disabled={busy}
-              aria-describedby={`${formId}-bio-help`}
-            />
-            <small className="muted" id={`${formId}-bio-help`}>
-              {t.profile.counter(draft.bio.length, BIO_MAX)}
-            </small>
-          </label>
+          <Field label={t.profile.bio} help={t.profile.counter(draft.bio.length, BIO_MAX)}>
+            {(control) => <textarea {...control} value={draft.bio} maxLength={BIO_MAX} rows={4} onChange={set('bio')} disabled={busy} />}
+          </Field>
 
-          <label className="field">
-            <span>{t.profile.avatarUrl}</span>
-            <input
-              type="url"
-              inputMode="url"
-              value={draft.avatarUrl}
-              maxLength={AVATAR_URL_MAX}
-              placeholder={t.profile.avatarPlaceholder}
-              onChange={set('avatarUrl')}
-              disabled={busy}
-              aria-describedby={`${formId}-avatar-help`}
-            />
-            <small className="muted" id={`${formId}-avatar-help`}>
-              {t.profile.avatarHelp}
-            </small>
-          </label>
+          <Field label={t.profile.avatarUrl} help={t.profile.avatarHelp}>
+            {(control) => (
+              <input
+                {...control}
+                type="url"
+                inputMode="url"
+                value={draft.avatarUrl}
+                maxLength={AVATAR_URL_MAX}
+                placeholder={t.profile.avatarPlaceholder}
+                onChange={set('avatarUrl')}
+                disabled={busy}
+              />
+            )}
+          </Field>
 
           <div className="form-actions">
             <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)} disabled={busy}>

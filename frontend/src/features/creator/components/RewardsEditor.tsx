@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { Field } from '../../../components/ui/Field'
 import type { FormEvent } from 'react'
 import type { RewardsSummary } from '../../../api/creators'
 import type { Messages } from '../../../i18n/en'
@@ -191,57 +192,48 @@ export function RewardsEditor({
         </div>
       )}
 
-      <label className="field">
-        <span>{t.rewards.threshold}</span>
-        <input
-          type="number"
-          inputMode="numeric"
-          min={THRESHOLD_MIN}
-          max={THRESHOLD_MAX}
-          step={1}
-          value={draft.threshold}
-          onChange={set('threshold')}
-          disabled={busy}
-          required
-          aria-describedby={`${formId}-threshold-help`}
-        />
-        <small className="muted" id={`${formId}-threshold-help`}>
-          {t.rewards.thresholdHelp(THRESHOLD_MIN, THRESHOLD_MAX)}
-        </small>
-      </label>
+      <Field label={t.rewards.threshold} help={t.rewards.thresholdHelp(THRESHOLD_MIN, THRESHOLD_MAX)}>
+        {(control) => (
+          <input
+            {...control}
+            type="number"
+            inputMode="numeric"
+            min={THRESHOLD_MIN}
+            max={THRESHOLD_MAX}
+            step={1}
+            value={draft.threshold}
+            onChange={set('threshold')}
+            disabled={busy}
+            required
+          />
+        )}
+      </Field>
 
       {/* No native maxLength: it counts UTF-16 units, the backend counts characters (code points). */}
-      <label className="field">
-        <span>{t.rewards.text}</span>
-        <textarea
-          value={draft.exclusiveText}
-          rows={5}
-          onChange={set('exclusiveText')}
-          disabled={fieldsLocked}
-          aria-invalid={textOver || undefined}
-          aria-describedby={`${formId}-text-help`}
-        />
-        <small className={textOver ? 'supporter-counter-over' : 'muted'} id={`${formId}-text-help`}>
-          {t.rewards.textHelp} {t.rewards.counter(textCount, EXCLUSIVE_TEXT_MAX)}
-          {textOver && ` ${t.rewardsErrors.text(EXCLUSIVE_TEXT_MAX)}`}
-        </small>
-      </label>
+      <Field
+        label={t.rewards.text}
+        help={<>{t.rewards.textHelp} {t.rewards.counter(textCount, EXCLUSIVE_TEXT_MAX)}</>}
+        helpClassName={textOver ? 'supporter-counter-over' : 'muted'}
+        error={textOver && t.rewardsErrors.text(EXCLUSIVE_TEXT_MAX)}
+      >
+        {(control) => (
+          <textarea {...control} value={draft.exclusiveText} rows={5} onChange={set('exclusiveText')} disabled={fieldsLocked} />
+        )}
+      </Field>
 
-      <label className="field">
-        <span>{t.rewards.url}</span>
-        <input
-          type="url"
-          inputMode="url"
-          value={draft.exclusiveUrl}
-          placeholder={t.rewards.urlPlaceholder}
-          onChange={set('exclusiveUrl')}
-          disabled={fieldsLocked}
-          aria-describedby={`${formId}-url-help`}
-        />
-        <small className="muted" id={`${formId}-url-help`}>
-          {t.rewards.urlHelp}
-        </small>
-      </label>
+      <Field label={t.rewards.url} help={t.rewards.urlHelp}>
+        {(control) => (
+          <input
+            {...control}
+            type="url"
+            inputMode="url"
+            value={draft.exclusiveUrl}
+            placeholder={t.rewards.urlPlaceholder}
+            onChange={set('exclusiveUrl')}
+            disabled={fieldsLocked}
+          />
+        )}
+      </Field>
 
       {confirmingDelete && (
         <p className="error" role="alert">

@@ -507,7 +507,8 @@ h3 {
   gap: 6px;
   margin-bottom: 14px;
 }
-.field > span {
+.field > span,
+.field > label {
   font-weight: 600;
   font-size: 15px;
 }
@@ -532,6 +533,38 @@ h3 {
   outline: 2px solid transparent;
   border-color: var(--ink);
   box-shadow: 0 0 0 3px rgba(21, 23, 26, 0.07);
+}
+/* A field with a problem (components/ui/Field): red control, message right under it. */
+.field input[aria-invalid='true'],
+.field textarea[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.field input[aria-invalid='true']:focus,
+.field textarea[aria-invalid='true']:focus {
+  border-color: var(--bad);
+  box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.14);
+}
+.field-error {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bad);
+}
+.field-error::before {
+  content: '!';
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bad);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
 }
 
 /* ------------------------------------------------------------ create */
