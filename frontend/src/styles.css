@@ -887,6 +887,9 @@ h3 {
   outline-color: var(--accent-ink);
 }
 .claim .pre {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-family: var(--mono);
   font-size: 16px;
   color: var(--text-3);
@@ -894,7 +897,7 @@ h3 {
 }
 .claim input {
   flex: 1;
-  min-width: 60px;
+  min-width: 10ch;
   height: 100%;
   border: 0;
   background: transparent;
@@ -906,6 +909,7 @@ h3 {
   color: var(--text-3);
 }
 .claim .btn {
+  flex-shrink: 0;
   min-height: 48px;
 }
 .claim-help {
