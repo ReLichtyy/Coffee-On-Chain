@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 
 /** Shapes that drift behind the hero: a coffee bean, a coffee leaf and a dotted ring. */
-const SHAPES = {
+export const SHAPES = {
   bean: {
     viewBox: '0 0 40 52',
     body: (
@@ -32,8 +32,8 @@ const SHAPES = {
   },
 } satisfies Record<string, { viewBox: string; body: ReactNode }>
 
-type Shape = keyof typeof SHAPES
-type Tone = 'roast' | 'caramel' | 'leaf' | 'leaf2' | 'line'
+export type Shape = keyof typeof SHAPES
+export type Tone = 'roast' | 'caramel' | 'leaf' | 'leaf2' | 'line'
 
 /** [shape, left %, top px, size px, rotation deg, tone, blur level, drift delay s], from the prototype. */
 const FLOATERS: [Shape, number, number, number, number, Tone, 0 | 1 | 2 | 3, number][] = [
@@ -48,7 +48,7 @@ const FLOATERS: [Shape, number, number, number, number, Tone, 0 | 1 | 2 | 3, num
   ['ring', 82, 600, 96, 0, 'line', 0, 0],
 ]
 
-function size(shape: Shape, s: number): { width: number; height: number } {
+export function size(shape: Shape, s: number): { width: number; height: number } {
   if (shape === 'bean') return { width: Math.round((s * 40) / 52), height: s }
   if (shape === 'leaf') return { width: s, height: Math.round((s * 30) / 64) }
   return { width: s, height: s }

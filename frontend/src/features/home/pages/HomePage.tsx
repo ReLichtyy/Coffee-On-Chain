@@ -10,6 +10,7 @@ import { linkProps } from '../../../lib/router'
 import { pageAddress } from '../../../lib/tipLook'
 import { Accent } from '../components/Accent'
 import { ClaimForm } from '../components/ClaimForm'
+import { FooterParallax } from '../components/FooterParallax'
 import { StepCard } from '../components/StepCard'
 import { TrackCard } from '../components/TrackCard'
 import { DEMO } from '../demo'
@@ -131,7 +132,7 @@ export function HomePage() {
             </span>
           </div>
           {t.compare.rows.map(([k, a, b], i) => (
-            <div className="compare-row" role="row" key={k}>
+            <div className="compare-row" role="row" key={k} tabIndex={0}>
               <span className="cmp-k" role="rowheader">
                 <Icon name={CMP_ICONS[i]} />
                 <span>{k}</span>
@@ -215,56 +216,59 @@ export function HomePage() {
         </Reveal>
       </section>
 
-      <section className="wrap sec" id="privacy">
-        <Reveal className="priv">
-          <div>
-            <h2 className="h2">
-              <Accent parts={t.privacy.title} />
-            </h2>
-            <p className="priv-lead">{t.privacy.lead}</p>
-          </div>
-          <div className="priv-cols">
-            <div className="priv-col">
-              <h3>
-                <Icon name="chain" />
-                {t.privacy.publicTitle}
-              </h3>
-              <ul>
-                {t.privacy.publicItems.map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ul>
+      <div className="home-tail">
+        <FooterParallax />
+        <section className="wrap sec" id="privacy">
+          <Reveal className="priv">
+            <div>
+              <h2 className="h2">
+                <Accent parts={t.privacy.title} />
+              </h2>
+              <p className="priv-lead">{t.privacy.lead}</p>
             </div>
-            <div className="priv-col">
-              <h3>
-                <Icon name="lock" />
-                {t.privacy.privateTitle}
-              </h3>
-              <ul>
-                {t.privacy.privateItems.map((x) => (
-                  <li key={x}>{x}</li>
-                ))}
-              </ul>
+            <div className="priv-cols">
+              <div className="priv-col" tabIndex={0} aria-labelledby="priv-public">
+                <h3 id="priv-public">
+                  <Icon name="chain" />
+                  {t.privacy.publicTitle}
+                </h3>
+                <ul>
+                  {t.privacy.publicItems.map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="priv-col" tabIndex={0} aria-labelledby="priv-private">
+                <h3 id="priv-private">
+                  <Icon name="lock" />
+                  {t.privacy.privateTitle}
+                </h3>
+                <ul>
+                  {t.privacy.privateItems.map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
+              </div>
             </div>
-          </div>
-          <p className="priv-fine">
-            {t.privacy.fine}{' '}
-            <a href={contractUrl()} target="_blank" rel="noreferrer">
-              {t.privacy.fineLink}
-            </a>
-            .
-          </p>
-        </Reveal>
-      </section>
+            <p className="priv-fine">
+              {t.privacy.fine}{' '}
+              <a href={contractUrl()} target="_blank" rel="noreferrer">
+                {t.privacy.fineLink}
+              </a>
+              .
+            </p>
+          </Reveal>
+        </section>
 
-      <section className="wrap">
-        <Reveal className="cta">
-          <h2 className="h2">
-            <Accent parts={t.claim.title} />
-          </h2>
-          <ClaimForm />
-        </Reveal>
-      </section>
+        <section className="wrap">
+          <Reveal className="cta">
+            <h2 className="h2">
+              <Accent parts={t.claim.title} />
+            </h2>
+            <ClaimForm />
+          </Reveal>
+        </section>
+      </div>
     </div>
   )
 }

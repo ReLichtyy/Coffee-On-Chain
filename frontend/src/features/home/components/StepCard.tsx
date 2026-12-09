@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Card } from '../../../components/ui/Card'
 import { Icon, type IconName } from '../../../components/Icon'
 
@@ -21,8 +21,10 @@ export function StepCard({
   visual: ReactNode
   vizHidden?: boolean
 }) {
+  // Focusable with Tab so keyboard users read the landing card by card.
+  const titleId = useId()
   return (
-    <Card as="li" className="step" hover="lift">
+    <Card as="li" className="step" hover="lift" tabIndex={0} aria-labelledby={titleId}>
       <div className="step-viz" aria-hidden={vizHidden ? 'true' : undefined}>
         {visual}
       </div>
@@ -30,7 +32,7 @@ export function StepCard({
         <span className="step-n" aria-hidden="true">
           {n}
         </span>
-        <h3 className="track-title">
+        <h3 className="track-title" id={titleId}>
           {item.title}
           <span className="track-ico" aria-hidden="true">
             <Icon name={STEP_ICONS[n - 1]} />

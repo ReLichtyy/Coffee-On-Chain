@@ -1020,6 +1020,84 @@ h3 {
   }
 }
 
+/* Big beans and leaves in three depths behind the end of the landing,
+   moved by scroll (features/home/components/FooterParallax.tsx sets --p from -1 to 1). */
+.home-tail {
+  position: relative;
+}
+.home-tail > section {
+  position: relative;
+  z-index: 1;
+}
+.depth {
+  --p: 0;
+  position: absolute;
+  inset: -320px 0 0;
+  overflow: clip;
+  /* Fade the top and bottom edges so a shape leaving the field dissolves
+     instead of being cut by a straight line. */
+  -webkit-mask-image: linear-gradient(transparent, #000 300px, #000 calc(100% - 160px), transparent);
+  mask-image: linear-gradient(transparent, #000 300px, #000 calc(100% - 160px), transparent);
+  pointer-events: none;
+  z-index: 0;
+}
+.depth-i {
+  --v: 60px;
+  --k: 1;
+  position: absolute;
+  width: calc(var(--w) * var(--k));
+  height: calc(var(--h) * var(--k));
+  transform: translate3d(0, calc(var(--p) * var(--v)), 0);
+  will-change: transform;
+}
+/* Back lags behind the page (negative), front runs ahead of it. Each layer
+   sets its own opacity so nearer shapes read stronger. */
+.depth-i.is-back {
+  --v: -140px;
+  filter: blur(6px);
+  opacity: 0.45;
+}
+.depth-i.is-mid {
+  --v: 160px;
+  filter: blur(2px);
+  opacity: 0.75;
+}
+.depth-i.is-front {
+  --v: 420px;
+  opacity: 0.9;
+}
+.depth-i > .depth-s {
+  opacity: 1;
+}
+.depth-s {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(var(--r));
+  animation: drift 11s ease-in-out infinite alternate;
+  animation-delay: calc(var(--d) * -1);
+}
+@media (max-width: 720px) {
+  .depth-i {
+    --k: 0.55;
+  }
+  .depth-i.is-desk {
+    display: none;
+  }
+  .depth-i.is-front {
+    --v: 220px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .depth-i {
+    transform: none;
+    will-change: auto;
+  }
+  .depth-s {
+    animation: none;
+  }
+}
+
 /* ------------------------------------------------------------ tip box */
 
 /* Editor-like canvas (components/TipStage.tsx): where the page lives on
@@ -2061,6 +2139,27 @@ h3 {
 }
 .priv :focus-visible {
   outline-color: var(--paper);
+}
+
+/* Landing cards reached with Tab (they hold no controls): the ring follows
+   their corners and the hover-card glow shows, without moving the card. */
+.card[tabindex]:focus-visible {
+  outline-offset: 4px;
+  border-radius: 22px;
+}
+.hover-card--glow:focus-visible {
+  box-shadow:
+    0 0 0 4px rgba(31, 122, 85, 0.06),
+    0 0 28px rgba(31, 122, 85, 0.22),
+    0 14px 34px rgba(31, 122, 85, 0.16);
+}
+.priv-col:focus-visible {
+  outline-offset: 4px;
+  border-radius: 20px;
+}
+.compare-row:focus-visible {
+  outline-offset: -3px;
+  border-radius: 12px;
 }
 
 /* Closing call to action: the farm art fades in at the bottom. */

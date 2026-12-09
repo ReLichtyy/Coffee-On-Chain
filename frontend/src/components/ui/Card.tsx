@@ -23,6 +23,7 @@ export function Card({
   children: ReactNode
   id?: string
   role?: string
+  tabIndex?: number
   'aria-labelledby'?: string
 }) {
   const classes = [
