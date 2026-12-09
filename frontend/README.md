@@ -70,7 +70,14 @@ Las previews de Vercel tienen otra URL por deploy: el backend y Cavos solo acept
 | `services/` | Flujos que usan las páginas: cargar un creador y su muro, reclamar un usuario, propinar, preparar la cuenta |
 | `lib/contract.ts` | Escrituras al contrato (bindings `coffee`) y `errorKey` |
 | `wallet/` | Interfaz `Wallet` única y sus adaptadores: Stellar Wallets Kit (Freighter y otras) y Cavos (`cavos.ts`, cargado aparte por `CavosBridge.tsx`) |
-| `pages/`, `components/` | UI; para leer o escribir, las páginas y componentes llaman a `services/` |
+| `routes/` | `AppRouter.tsx`: tabla central de rutas (qué página y qué título tiene cada una). `RootLayout.tsx`: providers que comparten todas las pantallas (idioma y wallet). El motor de navegación sigue en `lib/router.ts` |
+| `features/<área>/` | Una carpeta por área de la app, con `pages/` (la pantalla, con sus secciones) y `components/` (lo que se repite o tiene lógica). Por ahora `features/home/` |
+| `components/layout/` | El marco de toda página: `AppLayout` (skip link, `Nav`, `<main>`, `Footer`) |
+| `components/ui/` | Piezas base reutilizables sin lógica de negocio, como `Card` (la superficie `.card`) |
+| `components/` | Componentes compartidos entre áreas |
+| `pages/` | Páginas que todavía no se movieron a `features/` (`Create`, `CreatorPage`) |
+
+Las páginas y componentes llaman a `services/` para leer o escribir. Para sumar una página: su ruta en `parse` (`lib/router.ts`), su entrada en `routes/AppRouter.tsx` y su carpeta en `features/`. Decisión: [0013](../docs/decisiones/0013-frontend-por-features.md).
 
 ## Para probar una propina
 
@@ -86,6 +93,6 @@ Todo el código, rutas e identificadores van en inglés. Los textos de la interf
 
 Papel cálido, tinta casi negra y los colores de un cafetal: verde hoja como acento (y en los fondos oscuros), amarillo mantequilla, celeste pálido y café tostado. Tipografía Bricolage Grotesque, Instrument Serif en itálica para los acentos y Geist Mono para datos. Los motivos de la marca son el banner del cafetal (`public/img/banner-cafetal.svg`), las hojas y granos que flotan detrás de la página (`src/components/Backdrop.tsx`) y el pase de recibo con talón desprendible que deja cada propina, con el hash de su transacción (`src/components/TipPass.tsx`).
 
-- Una sola lista de elementos de la barra (`NAV_LINKS` en `src/components/Nav.tsx`) para escritorio, menú del teléfono y footer.
+- Una sola lista de elementos de la barra (`NAV_LINKS` en `src/components/layout/Nav.tsx`) para escritorio, menú del teléfono y footer.
 - La barra pasa a "Menú" midiendo si entra completa, no por un ancho fijo. Si se agrega o cambia algo en la barra, revisar de 320 a 1600 px.
 - Hover solo cambia color, fondo, borde u opacidad. Nada de etiquetas chicas en mayúsculas arriba de los títulos ni bordes de color en un solo lado.
