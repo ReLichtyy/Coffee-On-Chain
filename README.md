@@ -9,7 +9,7 @@ Proyecto para el [Pura Vida Hackathon](https://hackathon.oppialabs.com/) (Oppia 
 | Entregable | Link |
 |---|---|
 | Video de la demo | **PENDIENTE: link al video** ([guion](docs/entrega/guion-video.md)) |
-| Pitch (slides) | **PENDIENTE: link a las slides** ([guion](docs/entrega/pitch.md)) |
+| Pitch (slides) | [Slides del pitch](https://claude.ai/artifact/3fao4Yz9vCDeuri81UJQos) ([guion](docs/entrega/pitch.md)) |
 | Borrador del SOW (Instawards) | [docs/entrega/sow.md](docs/entrega/sow.md) |
 | App en vivo (testnet) | https://coffee-on-chain.vercel.app |
 | Equipo | [abajo](#equipo) |
@@ -228,5 +228,5 @@ Equipo de Costa Rica para el Pura Vida Hackathon.
 
 | Nombre | Rol | GitHub |
 |---|---|---|
-| **PENDIENTE: nombre** | **PENDIENTE: rol** | [@ReLichtyy](https://github.com/ReLichtyy) |
-| **PENDIENTE: nombre** | **PENDIENTE: rol** | **PENDIENTE** |
+| **PENDIENTE: nombre completo** (Rihito) | Backend, deploy e integración de Cavos, Trustless Work y ACTA | [@ReLichtyy](https://github.com/ReLichtyy) |
+| Frederic Jasmin | Contrato Soroban, primera versión de la web y logo | [@fredericjasmin](https://github.com/fredericjasmin) |
