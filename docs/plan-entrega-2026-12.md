@@ -37,9 +37,9 @@ Nada se entrega hasta que todo esto esté tildado o recortado a propósito.
 | Track ACTA integrado (credencial de supporter) | equipo | hecho (E2E verificado en prod) |
 | Track Trustless Work integrado (metas en escrow) | equipo | hecho (E2E verificado en prod) |
 | Revisar si cada track pide algo aparte para postularse a su premio | equipo | revisado 2026-12-08: la web del hackathon y las docs públicas de los tracks no piden nada aparte; el README tiene una tabla por track con dónde probarlo y su código. Confirmar en el grupo de WhatsApp si los tracks pidieron algo ahí |
-| Video o guion de la demo | sin asignar | en curso (guion listo, falta grabar) |
-| Pitch (slides) | sin asignar | en curso (guion listo, faltan slides y TODOs) |
-| Borrador del scope of work con la plantilla oficial | sin asignar | en curso (pasado a una copia de la plantilla en Google Docs, en inglés; faltan los datos del equipo: nombre, contacto, capítulo y su lead) |
+| Video de la demo | sin asignar | hecho (video del pitch y la demo publicado y enlazado en el README) |
+| Pitch | sin asignar | hecho (grabado con [entrega/pitch.html](entrega/pitch.html); el guion va en las notas del orador de la presentación) |
+| Scope of work con la plantilla oficial | sin asignar | hecho (Word en inglés con los datos del equipo en [entrega/sow.docx](entrega/sow.docx); falta el email de contacto, que no va en el repo público) |
 | README con cómo correrlo y links a todo lo anterior | equipo | en curso (falta el link al video, marcado PENDIENTE) |
 | Ningún secreto en el repo (claves, seeds, `.env`) | equipo | hecho |
 

@@ -8,9 +8,9 @@ Proyecto para el [Pura Vida Hackathon](https://hackathon.oppialabs.com/) (Oppia 
 
 | Entregable | Link |
 |---|---|
-| Video de la demo | **PENDIENTE: link al video** ([guion](docs/entrega/guion-video.md)) |
-| Pitch (slides) | [Slides del pitch](https://claude.ai/artifact/3fao4Yz9vCDeuri81UJQos) ([guion](docs/entrega/pitch.md)) |
-| Borrador del SOW (Instawards) | [docs/entrega/sow.md](docs/entrega/sow.md) |
+| Video del pitch y la demo | https://youtu.be/psYQC-0xCxI |
+| Pitch | [docs/entrega/pitch.html](docs/entrega/pitch.html) |
+| Scope of Work (Instawards) | [docs/entrega/sow.docx](docs/entrega/sow.docx) |
 | App en vivo (testnet) | https://coffee-on-chain.vercel.app |
 | Equipo | [abajo](#equipo) |
 
@@ -194,9 +194,8 @@ Cómo desplegarlo y regenerar los bindings: [contracts/README.md](contracts/READ
 
 ## Entregables del hackathon
 
-- [Borrador del Scope of Work (SOW)](docs/entrega/sow.md)
-- [Guion del pitch](docs/entrega/pitch.md)
-- [Guion del video de la demo](docs/entrega/guion-video.md)
+- [Scope of Work de Instawards, listo para entregar](docs/entrega/sow.docx)
+- [Presentación del pitch](docs/entrega/pitch.html)
 
 ## Estructura
 
@@ -218,7 +217,7 @@ Cómo desplegarlo y regenerar los bindings: [contracts/README.md](contracts/READ
 - [Arquitectura](docs/arquitectura.md)
 - [Decisiones](docs/decisiones/README.md)
 - [Plan de entrega y checklist](docs/plan-entrega-2026-12.md)
-- [Entregables: SOW, pitch y guion del video](docs/entrega/)
+- [Entregables: SOW y pitch](docs/entrega/)
 - [Cómo trabajamos](CONTRIBUTING.md)
 - [Guía para agentes de IA](AGENTS.md)
 
