@@ -40,7 +40,7 @@ Nada se entrega hasta que todo esto esté tildado o recortado a propósito.
 | Video o guion de la demo | sin asignar | en curso (guion listo, falta grabar) |
 | Pitch (slides) | sin asignar | en curso (guion listo, faltan slides y TODOs) |
 | Borrador del scope of work con la plantilla oficial | sin asignar | en curso (pasado a una copia de la plantilla en Google Docs, en inglés; faltan los datos del equipo: nombre, contacto, capítulo y su lead) |
-| README con cómo correrlo y links a todo lo anterior | equipo | en curso (falta el link al video y confirmar nombres y roles del equipo: marcados PENDIENTE) |
+| README con cómo correrlo y links a todo lo anterior | equipo | en curso (falta el link al video, marcado PENDIENTE) |
 | Ningún secreto en el repo (claves, seeds, `.env`) | equipo | hecho |
 
 Al cambiar el estado de un gate, actualizá esta tabla en el mismo PR.

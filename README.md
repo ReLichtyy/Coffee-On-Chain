@@ -224,10 +224,10 @@ Cómo desplegarlo y regenerar los bindings: [contracts/README.md](contracts/READ
 
 ## Equipo
 
-Equipo de Costa Rica para el Pura Vida Hackathon.
+Equipo **Coffee on chain**, de Costa Rica, para el Pura Vida Hackathon.
 
 | Nombre | Rol | GitHub |
 |---|---|---|
-| **PENDIENTE: nombre completo** (Rihito) | Backend, deploy e integración de Cavos, Trustless Work y ACTA | [@ReLichtyy](https://github.com/ReLichtyy) |
+| Joshua Calero | Backend, deploy e integración de Cavos, Trustless Work y ACTA | [@ReLichtyy](https://github.com/ReLichtyy) |
 | Frederic Jasmin | Contrato Soroban, primera versión de la web y logo | [@fredericjasmin](https://github.com/fredericjasmin) |
-| Elías | Frontend, reestructuración y QA | [@Relict17-NotABot](https://github.com/Relict17-NotABot) |
+| Elías Castro Soto | Frontend, reestructuración y QA | [@Relict17-NotABot](https://github.com/Relict17-NotABot) |
