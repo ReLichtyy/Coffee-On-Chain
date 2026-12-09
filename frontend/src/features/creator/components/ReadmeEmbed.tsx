@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { API_URL } from '../config'
-import { useI18n } from '../i18n'
-import { buttonSvgUrl, cardSvgUrl, DEFAULT_LOOK, README_BUTTON_AMOUNTS, readmeEmbedSnippet, TIP_ACCENTS, TIP_BANNERS } from '../lib/tipLook'
-import type { TipLook } from '../lib/tipLook'
-import { Switch } from './TipToolbar'
+import { API_URL } from '../../../config'
+import { useI18n } from '../../../i18n'
+import { buttonSvgUrl, cardSvgUrl, DEFAULT_LOOK, README_BUTTON_AMOUNTS, readmeEmbedSnippet, TIP_ACCENTS, TIP_BANNERS } from '../../../lib/tipLook'
+import type { TipLook } from '../../../lib/tipLook'
+import { Switch } from '../../../components/TipToolbar'
 
 type CopyState = 'idle' | 'copied' | 'failed'
 

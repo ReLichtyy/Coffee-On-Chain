@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { RewardsSummary } from '../api/creators'
-import { claimSupporterCredential, fetchSupporterStatus } from '../api/supporter'
-import type { ExclusiveContent, SupporterStatus } from '../api/supporter'
-import { txUrl } from '../config'
-import { useI18n } from '../i18n'
-import { dateTime } from '../lib/format'
+import type { RewardsSummary } from '../../../api/creators'
+import { claimSupporterCredential, fetchSupporterStatus } from '../../../api/supporter'
+import type { ExclusiveContent, SupporterStatus } from '../../../api/supporter'
+import { txUrl } from '../../../config'
+import { useI18n } from '../../../i18n'
+import { dateTime } from '../../../lib/format'
 import {
   afterTipRead,
   claimErrorAfterRead,
@@ -14,11 +14,11 @@ import {
   revealExclusive,
   supporterErrorKey,
   supporterProgress,
-} from '../services/supporter'
-import type { SignPhase, SupporterErrorKey } from '../services/supporter'
-import type { Wallet } from '../wallet'
-import { useWallet } from '../wallet/useWallet'
-import { ConnectOptions } from './ConnectOptions'
+} from '../../../services/supporter'
+import type { SignPhase, SupporterErrorKey } from '../../../services/supporter'
+import type { Wallet } from '../../../wallet'
+import { useWallet } from '../../../wallet/useWallet'
+import { ConnectOptions } from '../../../components/ConnectOptions'
 import { RewardsEditor } from './RewardsEditor'
 
 type StatusLoad = { state: 'loading' } | { state: 'unavailable' } | { state: 'error' } | { state: 'ok'; status: SupporterStatus }

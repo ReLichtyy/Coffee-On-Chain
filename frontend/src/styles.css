@@ -5,7 +5,7 @@
    Brand motifs: the coffee-farm banner (public/img/banner-cafetal.svg),
    leaves and beans floating behind the page (components/Backdrop.tsx), and
    the receipt pass with a detachable stub that a tip leaves behind
-   (components/TipPass.tsx).
+   (features/creator/components/TipPass.tsx).
    Hover only changes color, background, border or opacity; it never moves
    or resizes anything. */
 

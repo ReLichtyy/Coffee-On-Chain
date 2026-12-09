@@ -7,8 +7,8 @@ import { useI18n } from '../i18n'
 import type { Messages } from '../i18n/en'
 import { useRoute } from '../lib/router'
 import type { Route } from '../lib/router'
-import { Create } from '../pages/Create'
-import { CreatorPage } from '../pages/CreatorPage'
+import { CreatePage } from '../features/create/pages/CreatePage'
+import { CreatorPage } from '../features/creator/pages/CreatorPage'
 
 type RouteName = Route['name']
 type RouteOf<N extends RouteName> = Extract<Route, { name: N }>
@@ -21,9 +21,9 @@ type RouteConfig<N extends RouteName> = {
 
 // Central route table, one entry per route of lib/router.ts:
 //   /                home         features/home
-//   /create          create       pages/Create
+//   /create          create       features/create
 //   /auth/callback   authCallback Cavos sign-in return (WalletProvider redirects away)
-//   /:handle         creator      pages/CreatorPage
+//   /:handle         creator      features/creator
 // To add a page: add its path to `parse` in lib/router.ts and an entry here.
 const ROUTES: { [N in RouteName]: RouteConfig<N> } = {
   home: {
@@ -32,7 +32,7 @@ const ROUTES: { [N in RouteName]: RouteConfig<N> } = {
   },
   create: {
     title: (t) => t.meta.createTitle,
-    render: () => <Create />,
+    render: () => <CreatePage />,
   },
   authCallback: {
     title: (t) => t.meta.homeTitle,

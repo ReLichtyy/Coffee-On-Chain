@@ -1,8 +1,8 @@
-import { txUrl } from '../config'
-import { useI18n } from '../i18n'
-import { dateTime, shortAddress } from '../lib/format'
-import { Icon } from './Icon'
-import { LogoMark } from './Logo'
+import { txUrl } from '../../../config'
+import { useI18n } from '../../../i18n'
+import { dateTime, shortAddress } from '../../../lib/format'
+import { Icon } from '../../../components/Icon'
+import { LogoMark } from '../../../components/Logo'
 
 /** What the pass shows: the tip as it was sent, kept after the form resets. */
 export interface PassData {
