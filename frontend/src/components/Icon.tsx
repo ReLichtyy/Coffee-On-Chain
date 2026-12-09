@@ -139,6 +139,15 @@ const ICONS = {
       </>
     ),
   },
+  pen: {
+    viewBox: '0 0 20 20',
+    body: (
+      <>
+        <path d="M13.2 3.6a1.9 1.9 0 0 1 2.7 2.7L7 15.2l-3.5.8.8-3.5 8.9-8.9Z" {...S} strokeLinejoin="round" />
+        <path d="m11.8 5 3.2 3.2" {...S} />
+      </>
+    ),
+  },
   bolt: {
     viewBox: '0 0 20 20',
     body: <path d="M11 2.5 4.5 11h5l-1 6.5L15.5 9h-5l.5-6.5Z" {...S} strokeLinejoin="round" />,

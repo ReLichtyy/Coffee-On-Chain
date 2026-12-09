@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react'
 import { Card } from '../../../components/ui/Card'
+import { Icon, type IconName } from '../../../components/Icon'
+
+/** One icon per step, in order: create the page, share the link, receive USDC. */
+const STEP_ICONS: IconName[] = ['pen', 'chain', 'wallet']
 
 /**
  * One step of "How it works": an illustration on top and a numbered text.
@@ -26,7 +30,12 @@ export function StepCard({
         <span className="step-n" aria-hidden="true">
           {n}
         </span>
-        <h3>{item.title}</h3>
+        <h3 className="track-title">
+          {item.title}
+          <span className="track-ico" aria-hidden="true">
+            <Icon name={STEP_ICONS[n - 1]} />
+          </span>
+        </h3>
         <p>{item.body}</p>
       </div>
     </Card>
